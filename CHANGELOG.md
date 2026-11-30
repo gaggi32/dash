@@ -2,6 +2,14 @@
 
 All notable changes to Dash. Versions from 0.4.0 on match the GitHub releases.
 
+## [1.3.1] — 2026-11-30
+### Added
+- Turning off sharing with other Windows accounts asks whether to take the shared tasks with you: all of them, with folders, notes and files. The shared list stays as it is.
+- If sharing is already off, Settings can copy the tasks from the shared list.
+### Fixed
+- After an update Dash opens its window. If it had been started at login, it came back only in the tray and seemed not to open.
+- With sharing off, deleting a task or a file no longer also deletes the file from the shared list.
+
 ## [1.3.0] — 2026-11-30
 ### Added
 - The quick-add panel opens out of a dash that draws itself, and closes back onto it.
