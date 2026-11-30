@@ -62,6 +62,7 @@ the PC.
   `open_download_page` (fixed URL), files through the attachment commands
   (sanitised names, numeric ids).
 - Sharing: turning it off asks first. `stopSharing(true)` copies the shared list into the account's own (`copyPlan.ts`: same task = same title and creation time, newer wins, nothing deleted) and only then unlinks, so a failed copy leaves sharing on. Shared and own copies of a file have the same id: while not linked, delete only the own one.
+- Updates: the updater restarts the app with the arguments it was started with, so `--hidden` after a login launch. The first run of a version (`last-run` in the config folder) opens the window anyway.
 - Schema changes: add the next `Migration` in `lib.rs`. Never edit a shipped one.
 - Do not change the identifier (`com.dash.quickcapture`, the data folder name)
   or set `bundle.publisher` (NSIS finds the old install via

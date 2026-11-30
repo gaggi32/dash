@@ -28,6 +28,9 @@ use settings::{Patch, Settings};
 /// instead of popping the main window in the user's face.
 const AUTOSTART_FLAG: &str = "--hidden";
 
+/// Holds the version that ran last. Not in settings.json: writing that file at
+/// startup would stop `adopt_settings` carrying the 0.4.x settings over.
+const LAST_RUN_FILE: &str = "last-run";
 
 const QUICK_LABEL: &str = "quick";
 const MAIN_LABEL: &str = "main";
@@ -1019,6 +1022,27 @@ fn migrations() -> Vec<Migration> {
     ]
 }
 
+// ---- Startup ---------------------------------------------------------------
+
+/// Whether `version` runs for the first time, noting it in `file`. When that
+/// can't be written the answer is no, or it would be yes at every login.
+fn first_run_of(file: &Path, version: &str) -> bool {
+    if std::fs::read_to_string(file).is_ok_and(|last| last.trim() == version) {
+        return false;
+    }
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    std::fs::write(file, version).is_ok()
+}
+
+/// A login launch stays in the tray, except the first one of a new version.
+/// The updater restarts the app with the arguments it was started with, so
+/// after a login launch it came back with `--hidden` and seemed not to open.
+fn starts_in_tray(hidden_flag: bool, first_run: bool) -> bool {
+    hidden_flag && !first_run
+}
+
 // ---- App entry -------------------------------------------------------------
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1164,10 +1188,14 @@ pub fn run() {
             }
 
             // Launched at login (`--hidden`) → stay in the tray. Any other launch
-            // (double-clicking the app) → show the main window so it's obvious
-            // Dash actually started.
-            let launched_hidden = std::env::args().any(|a| a == AUTOSTART_FLAG);
-            if !launched_hidden {
+            // (double-clicking the app, or the restart after an update) → show
+            // the main window so it's obvious Dash actually started.
+            let first_run = app
+                .path()
+                .app_config_dir()
+                .is_ok_and(|d| first_run_of(&d.join(LAST_RUN_FILE), env!("CARGO_PKG_VERSION")));
+            let hidden_flag = std::env::args().any(|a| a == AUTOSTART_FLAG);
+            if !starts_in_tray(hidden_flag, first_run) {
                 show_main(handle);
             }
 
@@ -1209,6 +1237,28 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn a_new_version_opens_its_window_once_even_when_started_hidden() {
+        let dir = scratch("first-run");
+        let file = dir.join("config").join(LAST_RUN_FILE);
+        // Coming from a version that kept no such file.
+        assert!(!starts_in_tray(true, first_run_of(&file, "1.3.1")));
+        assert!(starts_in_tray(true, first_run_of(&file, "1.3.1")));
+        assert!(!starts_in_tray(true, first_run_of(&file, "1.4.0")));
+        assert!(starts_in_tray(true, first_run_of(&file, "1.4.0")));
+        // Started by hand, it always opens.
+        assert!(!starts_in_tray(false, first_run_of(&file, "1.4.0")));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_version_that_cannot_be_noted_does_not_open_at_every_login() {
+        let dir = scratch("first-run-readonly");
+        // A folder where the file should be can't be written to.
+        assert!(!first_run_of(&dir, "1.3.1"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
