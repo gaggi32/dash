@@ -2,10 +2,10 @@ mod settings;
 
 use std::path::PathBuf;
 use std::str::FromStr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::Value as Json;
@@ -48,6 +48,26 @@ struct TopmostWatch(Arc<AtomicBool>);
 /// The preferences as last saved (see `settings.rs`). The lock is held across
 /// each read-change-write, so two windows saving at once cannot interleave.
 struct Prefs(Mutex<Settings>);
+
+/// Where the quick-add panel is in opening and closing. The page animates both: it is
+/// shown with nothing drawn, and hidden only once the page has played its exit
+/// and painted an empty frame, so the next show never starts from an old one.
+#[derive(Default)]
+struct PopState {
+    /// Meant to be open. False while the exit still plays.
+    open: AtomicBool,
+    /// Counts opens and closes, so a late answer to an old close does nothing.
+    gen: AtomicU64,
+    opened_at: Mutex<Option<Instant>>,
+}
+
+/// Longest the page may take to play its exit before the window is hidden
+/// anyway.
+const CLOSE_GRACE: Duration = Duration::from_millis(600);
+
+/// How long after opening a lost focus doesn't count as a click elsewhere.
+/// Windows can take the focus back for a moment as the window appears.
+const BLUR_GRACE: Duration = Duration::from_millis(400);
 
 /// While true, losing focus doesn't hide the quick-add window. The native file
 /// picker takes focus from it, and without this the window would vanish (taking
@@ -147,7 +167,7 @@ fn build_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 fn build_quick(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     WebviewWindowBuilder::new(app, QUICK_LABEL, WebviewUrl::App("quick.html".into()))
         .title("Quick Add")
-        .inner_size(460.0, 168.0)
+        .inner_size(QUICK_SIZE.0, QUICK_SIZE.1)
         .resizable(false)
         .decorations(false)
         .transparent(true)
@@ -170,22 +190,78 @@ struct QuickFocus {
     keep_draft: bool,
 }
 
-/// Toggle the borderless quick-add window: show+center+focus, or hide.
+/// The quick-add window's size with nothing unfolded, in logical pixels. The
+/// page makes it as tall as its card (`useCardFit`).
+const QUICK_SIZE: (f64, f64) = (460.0, 130.0);
+
+/// Centre the quick-add window as if nothing were unfolded, so its top edge is
+/// in the same place whether or not a kept draft has its notes open.
+fn place_quick(win: &WebviewWindow) {
+    let Ok(Some(monitor)) = win.current_monitor() else {
+        let _ = win.center();
+        return;
+    };
+    let scale = monitor.scale_factor();
+    let (at, size) = (monitor.position(), monitor.size());
+    let x = at.x + (f64::from(size.width) - QUICK_SIZE.0 * scale) as i32 / 2;
+    let y = at.y + (f64::from(size.height) - QUICK_SIZE.1 * scale) as i32 / 2;
+    let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+}
+
+/// Toggle the borderless quick-add window. Up but behind something else (its
+/// own file picker, say), it only comes forward, so a draft is left alone.
 fn toggle_quick(app: &AppHandle) {
-    if let Some(win) = app.get_webview_window(QUICK_LABEL) {
-        if win.is_visible().unwrap_or(false) {
-            let _ = win.hide();
+    let Some(win) = app.get_webview_window(QUICK_LABEL) else {
+        return;
+    };
+    let state = app.state::<PopState>();
+    if state.open.load(Ordering::SeqCst) {
+        if win.is_focused().unwrap_or(false) {
+            close_quick(app);
         } else {
-            let _ = win.center();
-            let _ = win.show();
             let _ = win.set_focus();
-            // Tell the frontend to focus the text input, and whether an unsent
-            // draft stays (otherwise it starts empty).
-            let keep_draft = app
-                .try_state::<Prefs>()
-                .map(|p| p.0.lock().expect("settings mutex poisoned").keep_quick_draft)
-                .unwrap_or(true);
-            let _ = win.emit("quick-focus", QuickFocus { keep_draft });
+        }
+        return;
+    }
+    state.gen.fetch_add(1, Ordering::SeqCst);
+    state.open.store(true, Ordering::SeqCst);
+    *state.opened_at.lock().expect("opened_at mutex poisoned") = Some(Instant::now());
+    place_quick(&win);
+    let _ = win.show();
+    let _ = win.set_focus();
+    // Tell the frontend to focus the text input, and whether an unsent
+    // draft stays (otherwise it starts empty).
+    let keep_draft = app
+        .try_state::<Prefs>()
+        .map(|p| p.0.lock().expect("settings mutex poisoned").keep_quick_draft)
+        .unwrap_or(true);
+    let _ = win.emit("quick-focus", QuickFocus { keep_draft });
+}
+
+/// Ask the page to play its exit; [`finish_close`] then hides the window.
+fn close_quick(app: &AppHandle) {
+    let state = app.state::<PopState>();
+    if !state.open.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    let gen = state.gen.fetch_add(1, Ordering::SeqCst) + 1;
+    let Some(win) = app.get_webview_window(QUICK_LABEL) else {
+        return;
+    };
+    let _ = win.emit("quick-hide", gen);
+    let app = app.clone();
+    thread::spawn(move || {
+        thread::sleep(CLOSE_GRACE);
+        finish_close(&app, gen);
+    });
+}
+
+/// Hide the window, unless it was opened again since close `gen`.
+fn finish_close(app: &AppHandle, gen: u64) {
+    let state = app.state::<PopState>();
+    if state.gen.load(Ordering::SeqCst) == gen && !state.open.load(Ordering::SeqCst) {
+        if let Some(win) = app.get_webview_window(QUICK_LABEL) {
+            let _ = win.hide();
         }
     }
 }
@@ -403,9 +479,19 @@ fn hold_quick(app: AppHandle, hold: bool) {
 
 #[tauri::command]
 fn hide_quick(app: AppHandle) {
-    if let Some(win) = app.get_webview_window(QUICK_LABEL) {
-        let _ = win.hide();
-    }
+    close_quick(&app);
+}
+
+/// The page has played its exit for close `gen` and drawn an empty frame.
+#[tauri::command]
+fn quick_closed(app: AppHandle, gen: u64) {
+    finish_close(&app, gen);
+}
+
+/// For a page that loads after the hotkey has already opened it.
+#[tauri::command]
+fn quick_is_open(state: tauri::State<'_, PopState>) -> bool {
+    state.open.load(Ordering::SeqCst)
 }
 
 #[tauri::command]
@@ -920,12 +1006,15 @@ pub fn run() {
     builder
         .manage(TopmostWatch(Arc::new(AtomicBool::new(false))))
         .manage(HoldQuick(Arc::new(AtomicBool::new(false))))
+        .manage(PopState::default())
         .invoke_handler(tauri::generate_handler![
             save_attachment,
             open_attachment,
             delete_attachment,
             hold_quick,
             hide_quick,
+            quick_closed,
+            quick_is_open,
             open_main,
             get_settings,
             save_settings,
@@ -943,12 +1032,23 @@ pub fn run() {
             open_download_page
         ])
         .on_window_event(|window, event| match event {
-            // Click outside / focus loss hides the quick window instantly.
+            // Click outside / focus loss closes the quick window.
             WindowEvent::Focused(false)
                 if window.label() == QUICK_LABEL
                     && !window.state::<HoldQuick>().0.load(Ordering::Relaxed) =>
             {
-                let _ = window.hide();
+                let just_opened = window
+                    .state::<PopState>()
+                    .opened_at
+                    .lock()
+                    .expect("opened_at mutex poisoned")
+                    .is_some_and(|t| t.elapsed() < BLUR_GRACE);
+                if just_opened {
+                    // A blip, not a click elsewhere: take the focus back.
+                    let _ = window.set_focus();
+                } else {
+                    close_quick(window.app_handle());
+                }
             }
             // Closing the full window hides it to the tray instead of quitting.
             WindowEvent::CloseRequested { api, .. } if window.label() == MAIN_LABEL => {

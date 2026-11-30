@@ -75,95 +75,114 @@ html.quick input {
   user-select: text;
 }
 
+:root {
+  --ink: theme("colors.neutral.800");
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: theme("colors.neutral.200");
+  }
+}
+
 /* ----------------------------------------------------------------------------
- * Liquid flow-in entrance.
+ * The quick-add panel's entrance and exit.
  *
- * The card morphs in from a blurred, squished blob — border-radius animates
- * through organic values so it reads like liquid coalescing, blur settles to
- * sharp, and a gentle overshoot gives it a soft, fluid "plop" as it lands.
- * Re-keying the element in React replays this every time the window appears.
+ * A dash draws itself from left to right, the card opens out of it, up and
+ * down, and the controls settle one after another. Going, the card closes
+ * back onto the dash. It is uncovered with a clip rather than scaled, so
+ * nothing is ever squashed. The clip reaches past the edges once open, for
+ * the shadow.
+ *
+ * data-phase on the card (usePopPhase.ts): "gone" (nothing drawn), "in",
+ * "out". The page hides the window when `card-out` ends, so it must end
+ * invisible.
  * ------------------------------------------------------------------------- */
-@keyframes liquid-in {
+[data-card][data-phase="gone"] {
+  opacity: 0;
+}
+[data-card][data-phase="in"] {
+  animation: card-in 560ms linear backwards;
+}
+[data-card][data-phase="out"] {
+  animation: card-out 190ms linear both;
+}
+@keyframes card-in {
   0% {
-    opacity: 0;
-    transform: translateY(22px) scale(0.9);
-    filter: blur(16px);
-    border-radius: 42% 58% 56% 44% / 56% 44% 60% 40%;
+    clip-path: inset(calc(50% - 1.5px) 100% calc(50% - 1.5px) 0 round 2px);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.2, 1);
   }
-  45% {
-    opacity: 1;
-    filter: blur(3px);
-    border-radius: 38% 42% 40% 44% / 44% 40% 44% 40%;
-  }
-  72% {
-    transform: translateY(-3px) scale(1.015);
-    filter: blur(0);
-    border-radius: 26px;
-  }
-  88% {
-    transform: translateY(1px) scale(0.997);
+  34% {
+    clip-path: inset(calc(50% - 1.5px) 0 calc(50% - 1.5px) 0 round 2px);
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   }
   100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
-    border-radius: 24px;
+    clip-path: inset(-10px -10px -10px -10px round 14px);
   }
 }
-
-/* A wet highlight that sweeps across the surface as it settles. */
-@keyframes liquid-sheen {
+@keyframes card-out {
   0% {
-    opacity: 0;
-    transform: translateX(-120%) skewX(-18deg);
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 14px);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.4);
   }
-  35% {
-    opacity: 0.55;
+  60% {
+    clip-path: inset(calc(50% - 1.5px) 0 calc(50% - 1.5px) 0 round 2px);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.8, 0.6);
+  }
+  99% {
+    opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translateX(220%) skewX(-18deg);
+    clip-path: inset(calc(50% - 1.5px) 0 calc(50% - 1.5px) 100% round 2px);
   }
 }
 
-/* Inner controls drift up and fade in just after the surface lands. */
-@keyframes rise-in {
-  0% {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.liquid-in {
-  position: relative;
-  animation: liquid-in 620ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
-  will-change: transform, filter, border-radius;
-}
-
-/* The sweeping sheen sits above the surface but below the content. */
-.liquid-in::after {
-  content: "";
+/* The dash itself: only as tall as the clip at its narrowest, so the card
+   opens from behind it. Ink over the whole card flashed as a grey slab. */
+.ink {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(
-    105deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.55) 50%,
-    transparent 70%
-  );
+  inset: calc(50% - 2px) -1px;
+  z-index: 10;
+  background: var(--ink);
+  opacity: 0;
   pointer-events: none;
-  animation: liquid-sheen 760ms ease-out 120ms both;
-  mix-blend-mode: overlay;
+}
+[data-phase="in"] > .ink {
+  animation: ink-in 560ms linear;
+}
+[data-phase="out"] > .ink {
+  animation: ink-out 190ms linear both;
+}
+@keyframes ink-in {
+  0%,
+  34% {
+    opacity: 1;
+  }
+  58%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ink-out {
+  0%,
+  20% {
+    opacity: 0;
+  }
+  55%,
+  100% {
+    opacity: 1;
+  }
 }
 
-.rise-in {
-  animation: rise-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: 220ms;
+[data-phase="in"] .line {
+  animation: line-in 360ms calc(230ms + var(--i, 0) * 40ms) var(--ease-out) backwards;
+}
+@keyframes line-in {
+  from {
+    opacity: 0;
+    translate: 0 7px;
+  }
 }
 
 /* Brief "Added ✓" confirmation that floats up and fades after a save. */
