@@ -1,6 +1,6 @@
 mod settings;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -27,6 +27,7 @@ use settings::{Patch, Settings};
 /// launches Dash at login it runs `Dash --hidden`, so we can stay in the tray
 /// instead of popping the main window in the user's face.
 const AUTOSTART_FLAG: &str = "--hidden";
+
 
 const QUICK_LABEL: &str = "quick";
 const MAIN_LABEL: &str = "main";
@@ -476,6 +477,49 @@ fn merge_attachments_into_shared(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Copies one attachment's files from one root to another. A file already
+/// there in full is left alone, and one cut short by a crash is copied again:
+/// each is written beside its place and renamed into it. Links are skipped, as
+/// any account can write to the shared folder.
+fn copy_attachment(from: &Path, to: &Path, id: &str) -> std::io::Result<()> {
+    let source = from.join(id);
+    if !std::fs::symlink_metadata(&source).is_ok_and(|m| m.is_dir()) {
+        return Ok(());
+    }
+    let target = to.join(id);
+    std::fs::create_dir_all(&target)?;
+    for entry in std::fs::read_dir(&source)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let name = entry.file_name();
+        let dest = target.join(&name);
+        let size = entry.metadata()?.len();
+        if std::fs::metadata(&dest).is_ok_and(|m| m.is_file() && m.len() == size) {
+            continue;
+        }
+        let part = target.join(format!(".{}.part", name.to_string_lossy()));
+        std::fs::copy(entry.path(), &part)?;
+        std::fs::rename(&part, &dest)?;
+    }
+    Ok(())
+}
+
+/// Copies these attachments from beside the shared database into this
+/// account's own storage, for the tasks the frontend copies after them.
+#[tauri::command(async)]
+fn copy_shared_attachments(app: AppHandle, ids: Vec<String>) -> Result<(), String> {
+    let Some(from) = shared_attachments_dir() else {
+        return Ok(());
+    };
+    let to = private_attachments_dir(&app)?;
+    for id in ids.iter().filter(|id| valid_attachment_id(id)) {
+        copy_attachment(&from, &to, id).map_err(|e| format!("Couldn't copy a file: {e}"))?;
+    }
+    Ok(())
+}
+
 /// Keep the quick window open while a native dialog (the file picker) has focus.
 #[tauri::command]
 fn hold_quick(app: AppHandle, hold: bool) {
@@ -522,6 +566,15 @@ fn db_url(app: AppHandle) -> String {
 #[tauri::command]
 fn private_db_url() -> String {
     LOCAL_DB_URL.to_string()
+}
+
+/// Connection string of the shared database, if there is one. Opening one that
+/// isn't there would create it.
+#[tauri::command]
+fn shared_list_url() -> Option<String> {
+    shared_dir()
+        .filter(|d| d.join("dash.db").is_file())
+        .and_then(|_| shared_db_url())
 }
 
 /// Whether this platform has a shared location at all.
@@ -1031,6 +1084,8 @@ pub fn run() {
             db_url,
             private_db_url,
             sharing_supported,
+            shared_list_url,
+            copy_shared_attachments,
             is_linked,
             set_linked,
             check_update,
@@ -1146,6 +1201,36 @@ mod tests {
         assert_eq!(percent_decode("100%"), "100%");
         assert_eq!(percent_decode("%zz"), "%zz");
         assert_eq!(percent_decode("%2"), "%2");
+    }
+
+    /// An empty folder of its own for one test.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("dash-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn copying_an_attachment_keeps_the_original_and_repairs_half_a_copy() {
+        let dir = scratch("copy");
+        let (from, to) = (dir.join("shared"), dir.join("own"));
+        std::fs::create_dir_all(from.join("1-0")).unwrap();
+        std::fs::write(from.join("1-0").join("a.txt"), "hello").unwrap();
+
+        copy_attachment(&from, &to, "1-0").unwrap();
+        assert_eq!(std::fs::read_to_string(to.join("1-0").join("a.txt")).unwrap(), "hello");
+
+        std::fs::write(to.join("1-0").join("a.txt"), "he").unwrap();
+        copy_attachment(&from, &to, "1-0").unwrap();
+        assert_eq!(std::fs::read_to_string(to.join("1-0").join("a.txt")).unwrap(), "hello");
+        assert_eq!(std::fs::read_dir(to.join("1-0")).unwrap().count(), 1);
+
+        assert_eq!(std::fs::read_to_string(from.join("1-0").join("a.txt")).unwrap(), "hello");
+        // A file that is gone doesn't stop the rest.
+        copy_attachment(&from, &to, "2-0").unwrap();
+        assert!(!to.join("2-0").exists());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

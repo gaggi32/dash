@@ -11,7 +11,15 @@ import {
 import { KeyboardIcon, UsersIcon } from "../components/icons";
 import { Presence } from "../components/motion/Presence";
 import { Switch } from "../components/Switch";
-import { isLinked, setLinked, sharingSupported } from "../lib/link";
+import {
+  copySharedTasks,
+  hasSharedList,
+  isLinked,
+  sharingSupported,
+  startSharing,
+  stopSharing,
+  type Copied,
+} from "../lib/link";
 import { getSettings, saveSettings } from "../lib/settings";
 import { missedEntries, type ChangelogEntry } from "../lib/changelog";
 import { ReleaseEntries } from "./WhatsNew";
@@ -23,6 +31,17 @@ import {
   openDownloadPage,
   setCheckUpdates,
 } from "../lib/updates";
+
+const tasks = (n: number) => `${n} task${n === 1 ? "" : "s"}`;
+
+function copiedNote({ added, updated }: Copied): string {
+  if (added + updated === 0) return "Your list already has every shared task.";
+  const parts = [
+    added > 0 && `Copied ${tasks(added)} to your list.`,
+    updated > 0 && `Updated ${tasks(updated)}.`,
+  ];
+  return parts.filter(Boolean).join(" ");
+}
 
 export default function Settings() {
   // Empty until the saved settings arrive from Rust.
@@ -40,6 +59,10 @@ export default function Settings() {
   const [linked, setLinkedState] = useState(false);
   const [linking, setLinking] = useState(false);
   const [linkNote, setLinkNote] = useState<string | null>(null);
+  /** Turning sharing off first asks what happens to the shared tasks. */
+  const [leaving, setLeaving] = useState(false);
+  /** A shared list this account isn't using: its tasks can be copied over. */
+  const [sharedList, setSharedList] = useState(false);
   const recorderRef = useRef<HTMLButtonElement>(null);
   // Tracks whether a recording is in progress so we can restore the previous
   // hotkey if the panel closes mid-record (but never after a real commit).
@@ -65,6 +88,9 @@ export default function Settings() {
     isLinked()
       .then(setLinkedState)
       .catch(() => setLinkedState(false));
+    hasSharedList()
+      .then(setSharedList)
+      .catch(() => setSharedList(false));
 
     // Safety net: if Settings unmounts while still listening, give the old
     // hotkey back so the user is never left without a working shortcut.
@@ -137,28 +163,51 @@ export default function Settings() {
     recorderRef.current?.focus();
   };
 
-  // Linking copies this account's tasks into the shared database, which can
-  // take a moment on a long list, so the toggle stays disabled until it lands.
-  const toggleLink = async (next: boolean) => {
+  // Copying a long list, or its files, can take a moment, so everything about
+  // sharing stays disabled until it is done.
+  const changeLink = async (action: () => Promise<string>, failed: string) => {
     setLinking(true);
     setLinkNote(null);
     try {
-      const copied = await setLinked(next);
-      setLinkedState(next);
-      setLinkNote(
-        next
-          ? copied > 0
-            ? `Shared. Copied ${copied} task${copied === 1 ? "" : "s"} across.`
-            : "Shared. Nothing new to copy."
-          : "Unshared. Anything added while shared stays with the other account.",
-      );
+      setLinkNote(await action());
     } catch (err) {
-      console.error("Failed to change sharing:", err);
-      setLinkNote(`Couldn't change sharing: ${String(err)}`);
+      console.error(failed, err);
+      setLinkNote(`${failed} ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setLinking(false);
     }
   };
+
+  const share = () =>
+    changeLink(async () => {
+      const copied = await startSharing();
+      setLinkedState(true);
+      setSharedList(true);
+      return copied > 0
+        ? `Shared. Copied ${tasks(copied)} across.`
+        : "Shared. Nothing new to copy.";
+    }, "Couldn't start sharing.");
+
+  const unshare = (copy: boolean) =>
+    changeLink(
+      async () => {
+        const copied = await stopSharing(copy);
+        setLinkedState(false);
+        setLeaving(false);
+        return copied
+          ? `Sharing is off. ${copiedNote(copied)}`
+          : "Sharing is off. The shared tasks are still in the shared list.";
+      },
+      copy
+        ? "Couldn't copy the tasks, so sharing is still on."
+        : "Couldn't stop sharing.",
+    );
+
+  const copyShared = () =>
+    changeLink(
+      async () => copiedNote(await copySharedTasks()),
+      "Couldn't copy all the tasks. You can try again.",
+    );
 
   const toggleAutostart = async (next: boolean) => {
     try {
@@ -318,7 +367,15 @@ export default function Settings() {
 
           <div>
             <div className="flex items-start gap-3">
-<Switch label="Share with other Windows accounts" on={linked} disabled={linking} onChange={(next) => void toggleLink(next)} />
+              <Switch
+                label="Share with other Windows accounts"
+                on={linked}
+                disabled={linking}
+                onChange={(next) => {
+                  if (next) void share();
+                  else setLeaving((asking) => !asking);
+                }}
+              />
               <span className="min-w-0">
                 <span className="flex items-center gap-1.5">
                   <UsersIcon className="text-[15px] text-neutral-400" />
@@ -332,12 +389,72 @@ export default function Settings() {
               </span>
             </div>
 
-            <p className="mt-2 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+            <Presence when={linked && leaving} motion="fold">
+              <div className="pt-3">
+                <div
+                  role="group"
+                  aria-labelledby="leave-sharing"
+                  className="rounded-lg border border-neutral-900/10 p-3 dark:border-white/10"
+                >
+                  <p id="leave-sharing">Take the shared tasks with you?</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+                    Copying adds every shared task to your own list, finished
+                    ones too, with folders, notes and files. Without it you go
+                    back to your own list without the tasks added while
+                    sharing. Either way the shared list stays as it is.
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={linking}
+                      onClick={() => void unshare(true)}
+                      className="accent accent-hover rounded-md px-2.5 py-1 text-[12px] font-medium disabled:opacity-60"
+                    >
+                      {linking ? "Working…" : "Copy and stop sharing"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={linking}
+                      onClick={() => void unshare(false)}
+                      className="rounded-md px-2.5 py-1 text-[12px] text-neutral-600 hover:bg-neutral-100 disabled:opacity-60 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                    >
+                      Stop without copying
+                    </button>
+                    <button
+                      type="button"
+                      disabled={linking}
+                      onClick={() => setLeaving(false)}
+                      className="rounded-md px-2.5 py-1 text-[12px] text-neutral-500 hover:bg-neutral-100 disabled:opacity-60 dark:text-neutral-400 dark:hover:bg-neutral-800"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </Presence>
+
+            <p
+              key={linkNote}
+              role="status"
+              className="fx-appear mt-2 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400"
+            >
               {linkNote ??
                 (linked
                   ? "Changes from the other account appear within a few seconds while both are signed in."
                   : "Your tasks stay private to this Windows account.")}
             </p>
+
+            {!linked && sharedList && (
+              <button
+                type="button"
+                disabled={linking}
+                onClick={() => void copyShared()}
+                title="Adds the tasks from the shared list to your own. Nothing is deleted, and the shared list stays as it is."
+                className="mt-2 rounded-md bg-neutral-100 px-2.5 py-1 text-[12px] text-neutral-600 hover:bg-neutral-200 disabled:opacity-50 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
+              >
+                {linking ? "Working…" : "Copy tasks from the shared list"}
+              </button>
+            )}
           </div>
         </>
       )}
