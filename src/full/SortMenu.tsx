@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, ChevronDown, SortIcon } from "../components/icons";
+import { Presence } from "../components/motion/Presence";
 import type { SortKey } from "../lib/types";
 
 /** What this dropdown can select: either a sort order, or the "next week" view. */
@@ -46,11 +47,15 @@ export default function SortMenu({ value, onChange }: Props) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="surface inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-neutral-600 transition-colors hover:border-neutral-400/70 hover:text-neutral-900 focus:border-neutral-500 focus:outline-none dark:text-neutral-300 dark:hover:border-neutral-500/50 dark:hover:text-neutral-100"
+        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] text-neutral-600 hover:bg-neutral-900/[0.05] hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/[0.07] dark:hover:text-neutral-100"
       >
         <SortIcon className="shrink-0 text-[15px] text-neutral-400" />
         {/* The label is the first thing to go when the window gets tight. */}
-        <span className="hidden sm:inline">{current.label}</span>
+        <span className="hidden sm:inline">
+          <span key={current.key} className="fx-roll">
+            {current.label}
+          </span>
+        </span>
         <ChevronDown
           className={[
             "shrink-0 text-[14px] text-neutral-400 transition-transform",
@@ -59,8 +64,11 @@ export default function SortMenu({ value, onChange }: Props) {
         />
       </button>
 
-      {open && (
-        <div className="pop-in surface absolute right-0 z-30 mt-1.5 min-w-[150px] overflow-hidden rounded-lg p-1 shadow-md">
+      <Presence
+        when={open}
+        motion="pop"
+        className="float absolute right-0 z-30 mt-1.5 min-w-[150px] overflow-hidden rounded-xl p-1"
+      >
           {OPTIONS.map((o) => {
             const active = o.key === value;
             return (
@@ -72,7 +80,7 @@ export default function SortMenu({ value, onChange }: Props) {
                   setOpen(false);
                 }}
                 className={[
-                  "flex w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-[13px] font-medium transition-colors",
+                  "no-press flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-[13px] transition-colors",
                   active
                     ? "accent-soft"
                     : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800",
@@ -83,8 +91,7 @@ export default function SortMenu({ value, onChange }: Props) {
               </button>
             );
           })}
-        </div>
-      )}
+      </Presence>
     </div>
   );
 }

@@ -182,16 +182,15 @@ export default function NotesPanel({
         onClose();
       }}
       className={[
-        "slide-in-right flex w-80 shrink-0 flex-col border-l border-neutral-200/80 bg-white/50 xl:w-96 dark:border-neutral-800/80 dark:bg-neutral-900/40",
-        // Below `lg` there isn't room beside the list, so the panel lifts out of
-        // the row and overlays it from the right, like the folder drawer does.
-        "max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:max-w-[calc(100%-3rem)]",
-        "max-lg:bg-neutral-50 max-lg:shadow-xl max-lg:dark:bg-neutral-950",
+        // The box around it (`.side`) places and moves it. Its own width is
+        // fixed, so the text doesn't wrap anew while that box opens.
+        "flex w-80 max-w-full shrink-0 flex-col border-l border-neutral-900/[0.07] xl:w-96 dark:border-white/[0.07]",
+        "max-lg:bg-[#f7f7f6] max-lg:dark:bg-[#181818]",
       ].join(" ")}
     >
       <header className="flex items-center gap-2 px-4 pb-3 pt-6">
         <NotesIcon className="text-[16px] text-neutral-400" />
-        <h2 className="text-[15px] font-semibold tracking-tight">Notes</h2>
+        <h2 className="text-[15px] font-medium">Notes</h2>
         <button
           type="button"
           onClick={onClose}
@@ -205,7 +204,7 @@ export default function NotesPanel({
       <div className="px-4 pb-3">
         <p
           className={[
-            "line-clamp-3 break-words font-medium leading-snug tracking-tight",
+            "line-clamp-3 break-words leading-snug",
             task.completed
               ? "text-neutral-400 line-through dark:text-neutral-500"
               : "text-neutral-800 dark:text-neutral-100",
@@ -214,7 +213,7 @@ export default function NotesPanel({
           {task.title}
         </p>
         {(task.dueDate || folderName) && (
-          <p className="mt-1 flex items-center gap-2.5 text-xs font-medium">
+          <p className="mt-1 flex items-center gap-2.5 text-xs">
             {task.dueDate && (
               <span
                 className={[
@@ -249,7 +248,7 @@ export default function NotesPanel({
           onChange={(e) => change(e.target.value)}
           onBlur={flush}
           placeholder="Add details, links, or anything worth remembering…"
-          className="surface tidy-scroll min-h-0 flex-1 resize-none rounded-xl px-3.5 py-3 text-[14px] leading-relaxed text-neutral-800 outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-500 dark:text-neutral-100 dark:focus:border-neutral-400"
+          className="surface tidy-scroll min-h-0 flex-1 resize-none rounded-xl px-3.5 py-3 text-[14px] leading-relaxed text-neutral-800 outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-900/30 dark:text-neutral-100 dark:focus:border-white/30"
         />
         <AttachmentBar
           className="mt-2"
@@ -259,8 +258,11 @@ export default function NotesPanel({
           onFiles={(f) => void addFiles(f)}
           onRemove={(a) => void removeFile(a)}
         />
-        <p className="mt-2 flex items-center justify-between px-1 text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
-          <span className={status === "error" ? "text-red-600 dark:text-red-400" : ""}>
+        <p className="mt-2 flex items-center justify-between px-1 text-[11px] text-neutral-400 dark:text-neutral-500">
+          <span
+            key={status}
+            className={status === "error" ? "fx-appear text-red-600 dark:text-red-400" : "fx-appear"}
+          >
             {status === "saving"
               ? "Saving…"
               : status === "saved"

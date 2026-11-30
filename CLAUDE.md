@@ -55,6 +55,9 @@ the PC.
   open by connection string. Revisit if the UI ever renders remote or HTML
   content.
 - User text only goes into SQL as a bound `$n` parameter.
+- Motion: `src/motion.css` and `src/components/motion/` are the same files in Dash and Lingo; change both. `Presence` (things that also animate out), `useGlide` (highlights), `useListMotion` (lists; `data-flip`, a `scene`, the list stays mounted when empty). Input never waits for an animation; reduced motion is kept just above 0 ms so `animationend` still fires.
+- The quick-add window: Rust shows it blank (`quick-focus`), the page plays `card-in`; closing sends `quick-hide`, the page plays `card-out`, then calls `quick_closed` and only then does Rust hide it (600 ms fallback). Never call `win.hide()` on it directly. `useCardFit` sizes it: measure with `offsetHeight` (never `getBoundingClientRect`, which includes the entrance's transforms) and send sizes one at a time (`latestOnly`).
+- Look: IBM Plex Sans (Windows' system font has no real 500, so `font-medium` drew as semibold). Flat surfaces, no gradients, inner rings, glass or ALL-CAPS titles.
 - The UI never names a URL or a file path for Rust: links go through
   `open_download_page` (fixed URL), files through the attachment commands
   (sanitised names, numeric ids).

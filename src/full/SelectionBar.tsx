@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FolderSelect } from "../components/FolderPicker";
+import { Presence } from "../components/motion/Presence";
 import { CheckCheckIcon, FolderIcon, XIcon } from "../components/icons";
 import type { Folder } from "../lib/types";
 
@@ -44,7 +45,10 @@ export default function SelectionBar({
     // Lifted above the task list for the same reason as the composer, but a
     // step below it so the composer's popovers still clear this bar.
     <div className="surface relative z-10 mb-3 flex items-center gap-3 rounded-xl px-4 py-2.5">
-      <span className="text-[13px] font-medium text-neutral-600 dark:text-neutral-300">
+      <span
+        key={count}
+        className="fx-roll text-[13px] tabular-nums text-neutral-600 dark:text-neutral-300"
+      >
         {count > 0 ? `${count} selected` : "Select tasks"}
       </span>
 
@@ -52,7 +56,7 @@ export default function SelectionBar({
         <button
           type="button"
           onClick={onSelectAll}
-          className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium text-neutral-600 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+          className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] text-neutral-600 hover:bg-neutral-200/70 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
         >
           <CheckCheckIcon className="text-[15px]" />
           Select all
@@ -70,18 +74,20 @@ export default function SelectionBar({
             Move to folder
           </button>
 
-          {open && (
-            <div className="pop-in absolute right-0 z-30 mt-1.5 w-[200px]">
-              <FolderSelect
-                folders={folders}
-                value={undefined}
-                onChange={(id) => {
-                  onMove(id);
-                  setOpen(false);
-                }}
-              />
-            </div>
-          )}
+          <Presence
+            when={open}
+            motion="pop"
+            className="absolute right-0 z-30 mt-1.5 w-[200px]"
+          >
+            <FolderSelect
+              folders={folders}
+              value={undefined}
+              onChange={(id) => {
+                onMove(id);
+                setOpen(false);
+              }}
+            />
+          </Presence>
         </div>
       )}
 

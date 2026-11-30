@@ -128,7 +128,7 @@ export function AttachmentBar({
           type="button"
           onClick={() => void pick()}
           title="Attach files (or drop / paste them)"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-neutral-500 transition-colors hover:bg-black/5 dark:text-neutral-400 dark:hover:bg-white/10"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] text-neutral-500 hover:bg-black/5 dark:text-neutral-400 dark:hover:bg-white/10"
         >
           <PaperclipIcon className="text-[14px]" />
           {busy ? "Attaching…" : "Attach"}
@@ -138,7 +138,7 @@ export function AttachmentBar({
           {items.map((a) => (
             <span
               key={a.id}
-              className="inline-flex shrink-0 items-center rounded-lg bg-neutral-900/[0.06] text-[12px] font-medium text-neutral-700 dark:bg-white/10 dark:text-neutral-200"
+              className="fx-land inline-flex shrink-0 items-center rounded-lg bg-neutral-900/[0.06] text-[12px] text-neutral-700 dark:bg-white/10 dark:text-neutral-200"
             >
               <button
                 type="button"

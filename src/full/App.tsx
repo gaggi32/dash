@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CogIcon } from "../components/CogIcon";
+import { Presence } from "../components/motion/Presence";
+import { useGlide } from "../components/motion/useGlide";
+import { useListMotion } from "../components/motion/useListMotion";
 import {
   countTasks,
   createFolder,
@@ -81,6 +84,11 @@ function keepIfSame<T>(prev: T, next: T): T {
 
 export default function App() {
   const [tasks, setTasks] = useState<Task[]>([]);
+  /** The folder and filter `tasks` is for, which lags behind a click. */
+  const [scene, setScene] = useState("");
+  const listRef = useRef<HTMLUListElement>(null);
+  useListMotion(listRef, scene);
+  const filters = useGlide<HTMLDivElement>();
   /** The settings cog's one-tooth turn on hover is running. */
   const [cogTurning, setCogTurning] = useState(false);
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -93,6 +101,8 @@ export default function App() {
   /** Set by the first reload, so an empty folder list means "no folders", not "not loaded yet". */
   const [foldersLoaded, setFoldersLoaded] = useState(false);
   const [view, setView] = useState<View>("home");
+  /** Back from Settings, the list comes in from the left. */
+  const [returned, setReturned] = useState(false);
   const [linked, setLinked] = useState(false);
   /** A newer release found by the daily check, until the user dismisses it. */
   const [update, setUpdate] = useState<FoundUpdate | null>(null);
@@ -126,6 +136,7 @@ export default function App() {
         countTasks("active"),
       ]);
       setTasks((prev) => keepIfSame(prev, t));
+      setScene(`${filter} ${scope}`);
       setFolders((prev) => keepIfSame(prev, f));
       setFoldersLoaded(true);
       setCounts((prev) => keepIfSame(prev, c));
@@ -298,18 +309,28 @@ export default function App() {
     <div className="app-bg relative flex h-screen overflow-hidden text-neutral-900 dark:text-neutral-100">
       <div className="relative mx-auto flex h-full min-w-0 max-w-5xl flex-1">
         {view === "settings" ? (
-          <SettingsView key="settings" onBack={() => setView("home")} />
+          <SettingsView
+            key="settings"
+            onBack={() => {
+              setReturned(true);
+              setView("home");
+            }}
+          />
         ) : (
           <>
             {/* Scrim behind the drawer; only ever visible under `sm`. */}
-            {navOpen && (
+            <Presence
+              when={navOpen}
+              motion="own"
+              className="fx-scrim absolute inset-0 z-30 sm:hidden"
+            >
               <button
                 type="button"
                 aria-label="Close folders"
                 onClick={() => setNavOpen(false)}
-                className="absolute inset-0 z-30 bg-neutral-950/40 sm:hidden"
+                className="no-press h-full w-full bg-neutral-950/40"
               />
-            )}
+            </Presence>
 
             <FolderList
               open={navOpen}
@@ -323,7 +344,11 @@ export default function App() {
               onDelete={(id) => void removeFolder(id)}
             />
 
-            <div key="home" className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div
+              key="home"
+              data-from={returned ? "left" : undefined}
+              className="fx-screen flex min-h-0 min-w-0 flex-1 flex-col"
+            >
               <header className="flex items-center gap-3 px-4 pb-3 pt-6 sm:px-6">
                 <button
                   type="button"
@@ -333,13 +358,15 @@ export default function App() {
                 >
                   <MenuIcon />
                 </button>
-                <DashMark className="hidden h-9 w-9 shrink-0 drop-shadow-sm sm:block" />
+                <DashMark className="hidden h-9 w-9 shrink-0 sm:block" />
                 <div className="min-w-0 leading-tight">
-                  <h1 className="truncate text-lg font-semibold tracking-tight">Dash</h1>
+                  <h1 className="truncate text-lg font-medium">Dash</h1>
                   <p className="truncate text-xs text-neutral-500 dark:text-neutral-400">
-                    {counts.all === 0
-                      ? "All clear"
-                      : `${counts.all} task${counts.all === 1 ? "" : "s"} to go`}
+                    <span key={counts.all} className="fx-roll">
+                      {counts.all === 0
+                        ? "All clear"
+                        : `${counts.all} task${counts.all === 1 ? "" : "s"} to go`}
+                    </span>
                     {linked ? " · shared" : ""}
                   </p>
                 </div>
@@ -362,8 +389,9 @@ export default function App() {
                 </button>
               </header>
 
-              {update && (
-                <div className="mx-4 mb-3 rounded-lg border border-neutral-200 bg-white/70 px-3 py-2 text-[13px] sm:mx-6 dark:border-neutral-800 dark:bg-neutral-900/60">
+              <Presence when={update} motion="fold" className="shrink-0">
+                {(update) => (
+                <div className="surface mx-4 mb-3 rounded-lg px-3 py-2 text-[13px] sm:mx-6">
                   <div className="flex items-center gap-3">
                     <span className="min-w-0 flex-1 truncate text-neutral-600 dark:text-neutral-300">
                       {installError ?? `Dash ${update.version} is available.`}
@@ -414,40 +442,54 @@ export default function App() {
                       Not now
                     </button>
                   </div>
-                  {notesOpen && updateNotes.length > 0 && (
-                    <div
-                      id="update-notes"
-                      className="tidy-scroll mt-2.5 max-h-72 overflow-y-auto pr-1"
-                    >
+                  <Presence
+                    when={notesOpen && updateNotes.length > 0}
+                    motion="fold"
+                    id="update-notes"
+                  >
+                    <div className="tidy-scroll mt-2.5 max-h-72 overflow-y-auto pr-1">
                       <ReleaseEntries entries={updateNotes} />
                     </div>
-                  )}
+                  </Presence>
                 </div>
-              )}
+                )}
+              </Presence>
 
-              {news && (
-                <WhatsNew
-                  version={news.version}
-                  entries={news.entries}
-                  more={news.more}
-                  onDone={() => {
-                    void markSeen(news.version);
-                    setNews(null);
-                  }}
-                />
-              )}
+              <Presence when={news} motion="fold" className="shrink-0">
+                {(n) => (
+                  <WhatsNew
+                    version={n.version}
+                    entries={n.entries}
+                    more={n.more}
+                    onDone={() => {
+                      void markSeen(n.version);
+                      setNews(null);
+                    }}
+                  />
+                )}
+              </Presence>
 
               <div className="flex items-center gap-2 px-4 pb-3 sm:px-6">
-                <div className="surface flex min-w-0 rounded-lg p-0.5">
+                <div
+                  ref={filters.box}
+                  className="relative flex min-w-0 rounded-lg bg-neutral-900/[0.06] p-0.5 dark:bg-white/[0.07]"
+                >
+                  <span
+                    ref={filters.mark}
+                    aria-hidden
+                    className="fx-mark rounded-md bg-white shadow-sm dark:bg-neutral-700 dark:shadow-none"
+                  />
                   {FILTERS.map((f) => (
                     <button
                       key={f.key}
                       type="button"
+                      data-on={filter === f.key}
+                      aria-pressed={filter === f.key}
                       onClick={() => setFilter(f.key)}
                       className={[
-                        "truncate rounded-[6px] px-2.5 py-1.5 text-[13px] font-medium transition-colors sm:px-3.5",
+                        "no-press relative truncate rounded-md px-2.5 py-1 text-[13px] transition-colors sm:px-3.5",
                         filter === f.key
-                          ? "accent"
+                          ? "text-neutral-900 dark:text-neutral-50"
                           : "text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100",
                       ].join(" ")}
                     >
@@ -469,9 +511,9 @@ export default function App() {
                     ].join(" ")}
                   >
                     {selectMode ? (
-                      <XIcon className="text-[15px]" />
+                      <XIcon key="x" className="fx-land text-[15px]" />
                     ) : (
-                      <CheckSquareIcon className="text-[15px]" />
+                      <CheckSquareIcon key="select" className="text-[15px]" />
                     )}
                   </button>
                   <SortMenu
@@ -492,7 +534,9 @@ export default function App() {
                 <TaskComposer folders={folders} scope={scope} />
               </div>
 
-              {selectMode && (
+              {/* Above the list: its rows are layers of their own while they
+                  move. Below the composer, whose popovers clear this bar. */}
+              <Presence when={selectMode} motion="fold" className="relative z-10 shrink-0">
                 <div className="px-4 sm:px-6">
                   <SelectionBar
                     count={selectedIds.size}
@@ -507,13 +551,17 @@ export default function App() {
                     }
                   />
                 </div>
-              )}
+              </Presence>
 
-              <main className="tidy-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-1 sm:px-6">
-                {tasks.length === 0 ? (
-                  <EmptyState filter={filter} scope={scope} />
-                ) : (
-                  <ul className="space-y-2.5">
+              <main className="tidy-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 pb-8 pt-1 sm:px-6">
+                {tasks.length === 0 && foldersLoaded && (
+                  <EmptyState key={`${filter} ${scope}`} filter={filter} scope={scope} />
+                )}
+                {/* Mounted even when empty: the last task leaves from it. */}
+                <ul
+                  ref={listRef}
+                  className={`relative space-y-2${tasks.length === 0 ? " -order-1" : ""}`}
+                >
                     {tasks.map((task, index) => (
                       <TaskRow
                         key={task.id}
@@ -533,37 +581,40 @@ export default function App() {
                         }
                       />
                     ))}
-                  </ul>
-                )}
+                </ul>
               </main>
             </div>
           </>
         )}
       </div>
 
-      {view === "home" && notesTask && (
-        <>
-          {/* Scrim behind the notes drawer; only below `lg`, where it overlays the list. */}
-          <button
-            type="button"
-            aria-label="Close notes"
-            onClick={() => setNotesId(null)}
-            className="absolute inset-0 z-30 bg-neutral-950/30 lg:hidden"
-          />
+      {/* Scrim behind the notes drawer; only below `lg`, where it overlays the list. */}
+      <Presence
+        when={view === "home" && notesTask !== null}
+        motion="own"
+        className="fx-scrim absolute inset-0 z-30 lg:hidden"
+      >
+        <button
+          type="button"
+          aria-label="Close notes"
+          onClick={() => setNotesId(null)}
+          className="no-press h-full w-full bg-neutral-950/30"
+        />
+      </Presence>
+      <Presence when={view === "home" && notesTask} motion="own" className="side">
+        {(task) => (
           <NotesPanel
             // Keyed by task so switching tasks remounts it: the old panel
             // flushes its own draft, the new one starts from the new notes.
-            key={notesTask.id}
-            task={notesTask}
+            key={task.id}
+            task={task}
             folders={folders}
-            onSave={(notes) => updateTask(notesTask.id, { notes })}
-            onSaveAttachments={(attachments) =>
-              updateTask(notesTask.id, { attachments })
-            }
+            onSave={(notes) => updateTask(task.id, { notes })}
+            onSaveAttachments={(attachments) => updateTask(task.id, { attachments })}
             onClose={() => setNotesId(null)}
           />
-        </>
-      )}
+        )}
+      </Presence>
     </div>
   );
 }
@@ -579,7 +630,10 @@ function SettingsView({ onBack }: { onBack: () => void }) {
   }, [onBack]);
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col">
+    <div
+      data-from="right"
+      className="fx-screen mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col"
+    >
       <header className="flex items-center gap-3 px-4 pb-3 pt-6 sm:px-6">
         <button
           type="button"
@@ -590,7 +644,7 @@ function SettingsView({ onBack }: { onBack: () => void }) {
           <ChevronLeft />
         </button>
         <div className="leading-tight">
-          <h1 className="text-lg font-semibold tracking-tight">Settings</h1>
+          <h1 className="text-lg font-medium">Settings</h1>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Hotkey, startup, sharing &amp; updates
           </p>
@@ -640,11 +694,11 @@ function EmptyState({ filter, scope }: { filter: Filter; scope: FolderScope }) {
               };
 
   return (
-    <div className="mt-20 flex flex-col items-center text-center">
-      <div className="accent-soft mb-4 flex h-11 w-11 items-center justify-center rounded-lg text-xl">
+    <div className="fx-appear mt-20 flex flex-col items-center text-center">
+      <div className="mb-3 text-[28px] text-neutral-400 dark:text-neutral-500">
         <copy.Icon />
       </div>
-      <h2 className="text-base font-semibold tracking-tight">{copy.title}</h2>
+      <h2 className="text-base font-medium">{copy.title}</h2>
       <p className="mt-1 max-w-xs text-sm text-neutral-500 dark:text-neutral-400">
         {copy.sub}
       </p>

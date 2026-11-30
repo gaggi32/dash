@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, FolderIcon, InboxIcon } from "./icons";
+import { Presence } from "./motion/Presence";
 import type { Folder } from "../lib/types";
 
 interface SelectProps {
@@ -18,7 +19,7 @@ interface SelectProps {
  */
 export function FolderSelect({ folders, value, onChange }: SelectProps) {
   return (
-    <div className="surface tidy-scroll max-h-[200px] overflow-y-auto rounded-xl p-1 shadow-md">
+    <div className="float tidy-scroll max-h-[200px] overflow-y-auto rounded-xl p-1">
       <Option
         icon={<InboxIcon />}
         label="No folder"
@@ -59,7 +60,7 @@ function Option({
       type="button"
       onClick={onClick}
       className={[
-        "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] font-medium transition-colors",
+        "no-press flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors",
         active
           ? "accent-soft"
           : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800",
@@ -115,7 +116,7 @@ export default function FolderPicker({
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={[
-          "inline-flex max-w-[140px] shrink-0 items-center gap-1.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors",
+          "inline-flex max-w-[140px] shrink-0 items-center gap-1.5 rounded-md px-2.5 py-2 text-[13px]",
           value !== null
             ? "accent-soft"
             : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800",
@@ -127,23 +128,20 @@ export default function FolderPicker({
         </span>
       </button>
 
-      {open && (
-        <div
-          className={[
-            "pop-in absolute z-20 mt-2 w-[200px]",
-            align === "right" ? "right-0" : "left-0",
-          ].join(" ")}
-        >
-          <FolderSelect
-            folders={folders}
-            value={value}
-            onChange={(id) => {
-              onChange(id);
-              setOpen(false);
-            }}
-          />
-        </div>
-      )}
+      <Presence
+        when={open}
+        motion="pop"
+        className={`absolute z-20 mt-2 w-[200px] ${align === "right" ? "right-0" : "left-0"}`}
+      >
+        <FolderSelect
+          folders={folders}
+          value={value}
+          onChange={(id) => {
+            onChange(id);
+            setOpen(false);
+          }}
+        />
+      </Presence>
     </div>
   );
 }

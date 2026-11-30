@@ -9,6 +9,8 @@ import {
   suspendHotkey,
 } from "../lib/shortcut";
 import { KeyboardIcon, UsersIcon } from "../components/icons";
+import { Presence } from "../components/motion/Presence";
+import { Switch } from "../components/Switch";
 import { isLinked, setLinked, sharingSupported } from "../lib/link";
 import { getSettings, saveSettings } from "../lib/settings";
 import { missedEntries, type ChangelogEntry } from "../lib/changelog";
@@ -194,9 +196,9 @@ export default function Settings() {
     <div className="surface space-y-5 rounded-xl p-5 text-sm">
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <label className="font-semibold tracking-tight">Global hotkey</label>
+          <h2>Global hotkey</h2>
           {status && (
-            <span className="text-xs font-medium text-neutral-700 dark:text-neutral-200">
+            <span key={status} className="fx-appear text-xs text-neutral-600 dark:text-neutral-300">
               {status}
             </span>
           )}
@@ -210,10 +212,10 @@ export default function Settings() {
             if (recording) cancelRecording();
           }}
           className={[
-            "group flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors",
+            "no-press group flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors",
             recording
               ? "accent-soft border-neutral-500 dark:border-neutral-400"
-              : "border-neutral-200 bg-gradient-to-b from-neutral-50 to-neutral-100/60 hover:border-neutral-400/70 dark:border-neutral-700 dark:from-neutral-800/50 dark:to-neutral-800/20 dark:hover:border-neutral-500/50",
+              : "border-neutral-900/10 hover:border-neutral-900/25 dark:border-white/10 dark:hover:border-white/25",
           ].join(" ")}
         >
           <KeyboardIcon
@@ -234,7 +236,7 @@ export default function Settings() {
               keys.map((k, i) => (
                 <kbd
                   key={`${k}-${i}`}
-                  className="min-w-[26px] rounded border border-neutral-200 bg-white px-2 py-1 text-center font-sans text-[12px] font-semibold text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+                  className="fx-appear min-w-[26px] rounded-md border border-neutral-900/[0.12] px-2 py-1 text-center font-[inherit] text-[12px] text-neutral-700 dark:border-white/[0.14] dark:text-neutral-200"
                 >
                   {k}
                 </kbd>
@@ -244,7 +246,7 @@ export default function Settings() {
 
           <span
             className={[
-              "shrink-0 rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors",
+              "shrink-0 rounded-md px-2.5 py-1 text-[12px] transition-colors",
               recording
                 ? "accent"
                 : "bg-neutral-100 text-neutral-500 group-hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:group-hover:bg-neutral-700",
@@ -272,90 +274,53 @@ export default function Settings() {
         </div>
       </div>
 
-      <div className="h-px bg-neutral-200 dark:bg-neutral-800" />
+      <div className="h-px bg-neutral-900/[0.07] dark:bg-white/[0.07]" />
 
-      <label className="flex cursor-pointer items-center gap-3">
-        <span className="relative inline-flex">
-          <input
-            type="checkbox"
-            checked={autostart}
-            onChange={(e) => void toggleAutostart(e.target.checked)}
-            className="peer sr-only"
-          />
-          <span className="h-6 w-10 rounded-full bg-neutral-300 ring-1 ring-inset ring-black/[0.06] transition-colors peer-checked:bg-gradient-to-b peer-checked:from-neutral-700 peer-checked:to-neutral-900 dark:bg-neutral-700 dark:ring-white/5 dark:peer-checked:from-neutral-300 dark:peer-checked:to-neutral-500" />
-          <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4" />
-        </span>
+      <div className="flex items-start gap-3">
+<Switch label="Launch at login" on={autostart} onChange={(next) => void toggleAutostart(next)} />
         <span>
-          <span className="block font-medium">Launch at login</span>
+          <span className="block">Launch at login</span>
           <span className="block text-xs text-neutral-500 dark:text-neutral-400">
             Starts hidden in the tray, ready for your hotkey.
           </span>
         </span>
-      </label>
+      </div>
 
-      <div className="h-px bg-neutral-200 dark:bg-neutral-800" />
+      <div className="h-px bg-neutral-900/[0.07] dark:bg-white/[0.07]" />
 
-      <label className="flex cursor-pointer items-center gap-3">
-        <span className="relative inline-flex">
-          <input
-            type="checkbox"
-            checked={stayOnTop}
-            onChange={(e) => void toggleStayOnTop(e.target.checked)}
-            className="peer sr-only"
-          />
-          <span className="h-6 w-10 rounded-full bg-neutral-300 ring-1 ring-inset ring-black/[0.06] transition-colors peer-checked:bg-gradient-to-b peer-checked:from-neutral-700 peer-checked:to-neutral-900 dark:bg-neutral-700 dark:ring-white/5 dark:peer-checked:from-neutral-300 dark:peer-checked:to-neutral-500" />
-          <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4" />
-        </span>
+      <div className="flex items-start gap-3">
+<Switch label="Stay on top of fullscreen apps" on={stayOnTop} onChange={(next) => void toggleStayOnTop(next)} />
         <span>
-          <span className="block font-medium">Stay on top of fullscreen apps</span>
+          <span className="block">Stay on top of fullscreen apps</span>
           <span className="block text-xs text-neutral-500 dark:text-neutral-400">
             Keeps the quick-add panel above games and fullscreen video, even
             when they try to reclaim focus.
           </span>
         </span>
-      </label>
+      </div>
 
-      <div className="h-px bg-neutral-200 dark:bg-neutral-800" />
+      <div className="h-px bg-neutral-900/[0.07] dark:bg-white/[0.07]" />
 
-      <label className="flex cursor-pointer items-center gap-3">
-        <span className="relative inline-flex">
-          <input
-            type="checkbox"
-            checked={keepDraft}
-            onChange={(e) => void toggleKeepDraft(e.target.checked)}
-            className="peer sr-only"
-          />
-          <span className="h-6 w-10 rounded-full bg-neutral-300 ring-1 ring-inset ring-black/[0.06] transition-colors peer-checked:bg-gradient-to-b peer-checked:from-neutral-700 peer-checked:to-neutral-900 dark:bg-neutral-700 dark:ring-white/5 dark:peer-checked:from-neutral-300 dark:peer-checked:to-neutral-500" />
-          <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4" />
-        </span>
+      <div className="flex items-start gap-3">
+<Switch label="Keep unsent text in the quick-add panel" on={keepDraft} onChange={(next) => void toggleKeepDraft(next)} />
         <span>
-          <span className="block font-medium">Keep unsent text in the quick-add panel</span>
+          <span className="block">Keep unsent text in the quick-add panel</span>
           <span className="block text-xs text-neutral-500 dark:text-neutral-400">
             Close the panel before adding the task and it is still there next
             time. Off: the panel opens empty. Adding a task always clears it.
           </span>
         </span>
-      </label>
+      </div>
 
       {sharing && (
         <>
-          <div className="h-px bg-neutral-200 dark:bg-neutral-800" />
+          <div className="h-px bg-neutral-900/[0.07] dark:bg-white/[0.07]" />
 
           <div>
-            <label className="flex cursor-pointer items-start gap-3">
-              <span className="relative mt-0.5 inline-flex">
-                <input
-                  type="checkbox"
-                  checked={linked}
-                  disabled={linking}
-                  onChange={(e) => void toggleLink(e.target.checked)}
-                  className="peer sr-only"
-                />
-                <span className="h-6 w-10 rounded-full bg-neutral-300 ring-1 ring-inset ring-black/[0.06] transition-colors peer-checked:bg-gradient-to-b peer-checked:from-neutral-700 peer-checked:to-neutral-900 peer-disabled:opacity-50 dark:bg-neutral-700 dark:ring-white/5 dark:peer-checked:from-neutral-300 dark:peer-checked:to-neutral-500" />
-                <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4" />
-              </span>
+            <div className="flex items-start gap-3">
+<Switch label="Share with other Windows accounts" on={linked} disabled={linking} onChange={(next) => void toggleLink(next)} />
               <span className="min-w-0">
-                <span className="flex items-center gap-1.5 font-medium">
+                <span className="flex items-center gap-1.5">
                   <UsersIcon className="text-[15px] text-neutral-400" />
                   Share with other Windows accounts
                 </span>
@@ -365,7 +330,7 @@ export default function Settings() {
                   on in each Windows account you want to share with.
                 </span>
               </span>
-            </label>
+            </div>
 
             <p className="mt-2 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
               {linkNote ??
@@ -377,7 +342,7 @@ export default function Settings() {
         </>
       )}
 
-      <div className="h-px bg-neutral-200 dark:bg-neutral-800" />
+      <div className="h-px bg-neutral-900/[0.07] dark:bg-white/[0.07]" />
 
       <UpdatesSection />
     </div>
@@ -440,33 +405,23 @@ function UpdatesSection() {
 
   return (
     <div className="space-y-3">
-      <label className="flex cursor-pointer items-center gap-3">
-        <span className="relative inline-flex">
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={(e) => {
-              const next = e.target.checked;
-              setEnabled(next);
+      <div className="flex items-start gap-3">
+<Switch label="Check for updates" on={enabled} onChange={(next) => {
+                            setEnabled(next);
               setCheckUpdates(next).catch((err) => {
                 console.error("Failed to save the update check switch:", err);
                 setEnabled(!next);
               });
-            }}
-            className="peer sr-only"
-          />
-          <span className="h-6 w-10 rounded-full bg-neutral-300 ring-1 ring-inset ring-black/[0.06] transition-colors peer-checked:bg-gradient-to-b peer-checked:from-neutral-700 peer-checked:to-neutral-900 dark:bg-neutral-700 dark:ring-white/5 dark:peer-checked:from-neutral-300 dark:peer-checked:to-neutral-500" />
-          <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-4" />
-        </span>
+            }} />
         <span>
-          <span className="block font-medium">Check for updates</span>
+          <span className="block">Check for updates</span>
           <span className="block text-xs text-neutral-500 dark:text-neutral-400">
             Once a day, asks GitHub for the newest version and what is new since
             yours. Nothing about you or your tasks is sent, and nothing is
             downloaded until you press Install.
           </span>
         </span>
-      </label>
+      </div>
 
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -476,12 +431,12 @@ function UpdatesSection() {
           type="button"
           onClick={() => void checkNow()}
           disabled={checking}
-          className="rounded-md bg-neutral-100 px-2.5 py-1 text-[12px] font-medium text-neutral-600 transition-colors hover:bg-neutral-200 disabled:opacity-50 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
+          className="rounded-md bg-neutral-100 px-2.5 py-1 text-[12px] text-neutral-600 hover:bg-neutral-200 disabled:opacity-50 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
         >
           {checking ? "Checking…" : "Check now"}
         </button>
         {result?.kind === "current" && (
-          <span className="text-xs text-neutral-500 dark:text-neutral-400">
+          <span className="fx-appear text-xs text-neutral-500 dark:text-neutral-400">
             You have the newest version.
           </span>
         )}
@@ -492,7 +447,7 @@ function UpdatesSection() {
               type="button"
               onClick={() => void install()}
               disabled={installing !== null}
-              className="rounded-md bg-neutral-900 px-2.5 py-1 text-[12px] font-medium text-white transition-colors hover:bg-neutral-700 disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-300"
+              className="accent accent-hover rounded-md px-2.5 py-1 text-[12px] font-medium disabled:opacity-60"
             >
               {installLabel(result.latest, installing)}
             </button>
@@ -516,28 +471,33 @@ function UpdatesSection() {
         )}
       </div>
 
-      {result?.kind === "newer" && result.notes.length > 0 && (
+      <Presence
+        when={result?.kind === "newer" && result.notes.length > 0 ? result : null}
+        motion="fold"
+      >
+        {(found) => (
         <section
           aria-labelledby="update-notes-title"
-          className="rounded-lg border border-neutral-200 bg-white/70 px-3 py-2 text-[13px] dark:border-neutral-800 dark:bg-neutral-900/60"
+          className="rounded-lg border border-neutral-900/[0.08] px-3 py-2 text-[13px] dark:border-white/[0.08]"
         >
           <h3
             id="update-notes-title"
             className="font-medium text-neutral-900 dark:text-neutral-100"
           >
-            {result.notes.length > 1 && version
+            {found.notes.length > 1 && version
               ? `What's new since ${version}`
-              : `What's new in ${result.latest}`}
+              : `What's new in ${found.latest}`}
           </h3>
           <div className="tidy-scroll mt-2 max-h-80 overflow-y-auto pr-1">
-            <ReleaseEntries entries={result.notes} />
+            <ReleaseEntries entries={found.notes} />
           </div>
           <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
             Install downloads it from GitHub, checks it is signed by Dash,
             installs it and restarts Dash. Your tasks stay.
           </p>
         </section>
-      )}
+        )}
+      </Presence>
     </div>
   );
 }

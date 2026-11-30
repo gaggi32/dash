@@ -7,6 +7,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from "../components/icons";
+import { useGlide } from "../components/motion/useGlide";
 import type { Folder, FolderCounts, FolderScope } from "../lib/types";
 
 interface Props {
@@ -44,6 +45,7 @@ export default function FolderList({
   const [editDraft, setEditDraft] = useState("");
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const newRef = useRef<HTMLInputElement>(null);
+  const glide = useGlide<HTMLElement>();
 
   useEffect(() => {
     if (creating) newRef.current?.focus();
@@ -71,7 +73,7 @@ export default function FolderList({
   return (
     <aside
       className={[
-        "flex w-48 shrink-0 flex-col border-r border-neutral-200/80 pb-4 dark:border-neutral-800/80",
+        "flex w-48 shrink-0 flex-col border-r border-neutral-900/[0.07] pb-4 dark:border-white/[0.07]",
         // Under `sm` the window is too narrow to spare 12rem permanently, so
         // the rail lifts out of the flex row and slides in over the list.
         "max-sm:absolute max-sm:inset-y-0 max-sm:left-0 max-sm:z-40 max-sm:w-56",
@@ -80,7 +82,15 @@ export default function FolderList({
         open ? "max-sm:translate-x-0" : "max-sm:-translate-x-full",
       ].join(" ")}
     >
-      <nav className="tidy-scroll min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 py-2">
+      <nav
+        ref={glide.box}
+        className="tidy-scroll relative min-h-0 flex-1 space-y-0.5 overflow-y-auto px-2 py-2"
+      >
+        <span
+          ref={glide.mark}
+          aria-hidden
+          className="fx-mark rounded-lg bg-neutral-900/[0.06] dark:bg-white/10"
+        />
         <Row
           icon={<LayersIcon />}
           label="All tasks"
@@ -111,7 +121,7 @@ export default function FolderList({
                 if (e.key === "Enter") submitRename(f.id);
                 if (e.key === "Escape") setEditingId(null);
               }}
-              className="w-full rounded-md border border-neutral-400 bg-white px-2 py-1.5 text-[13px] outline-none dark:border-neutral-500 dark:bg-neutral-800"
+              className="fx-appear relative w-full rounded-lg border border-neutral-900/30 bg-white px-2 py-1.5 text-[13px] outline-none dark:border-neutral-500 dark:bg-neutral-800"
             />
           ) : (
             <Row
@@ -167,7 +177,7 @@ export default function FolderList({
               }
             }}
             placeholder="Folder name"
-            className="w-full rounded-md border border-neutral-400 bg-white px-2 py-1.5 text-[13px] outline-none placeholder:text-neutral-400 dark:border-neutral-500 dark:bg-neutral-800"
+            className="fx-appear relative w-full rounded-lg border border-neutral-900/30 bg-white px-2 py-1.5 text-[13px] outline-none placeholder:text-neutral-400 dark:border-neutral-500 dark:bg-neutral-800"
           />
         )}
       </nav>
@@ -176,7 +186,7 @@ export default function FolderList({
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="inline-flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[13px] font-medium text-neutral-500 transition-colors hover:bg-neutral-200/60 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+          className="inline-flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] text-neutral-500 hover:bg-neutral-200/60 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
         >
           <PlusIcon className="text-[15px]" />
           New folder
@@ -206,11 +216,12 @@ function Row({
       <button
         type="button"
         onClick={onClick}
+        data-on={active}
         className={[
-          "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] font-medium transition-colors",
+          "no-press flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors",
           active
-            ? "accent-soft"
-            : "text-neutral-600 hover:bg-neutral-200/60 dark:text-neutral-300 dark:hover:bg-neutral-800",
+            ? "text-neutral-900 dark:text-neutral-50"
+            : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100",
         ].join(" ")}
       >
         <span className="shrink-0 text-[15px] text-neutral-400">{icon}</span>
@@ -222,7 +233,9 @@ function Row({
             actions ? "group-hover:invisible" : "",
           ].join(" ")}
         >
-          {count > 0 ? count : ""}
+          <span key={count} className="fx-roll">
+            {count > 0 ? count : ""}
+          </span>
         </span>
       </button>
 
@@ -250,15 +263,15 @@ function DeleteConfirm({
   onConfirm: () => void;
 }) {
   return (
-    <div className="rounded-md bg-red-500/5 px-2.5 py-2 ring-1 ring-red-500/20 dark:bg-red-500/10">
-      <p className="text-[12px] font-medium leading-snug text-neutral-700 dark:text-neutral-200">
+    <div className="fx-appear relative rounded-lg bg-red-500/[0.08] px-2.5 py-2 dark:bg-red-500/15">
+      <p className="text-[12px] leading-snug text-neutral-700 dark:text-neutral-200">
         Delete "{name}"? Its tasks will be unfiled.
       </p>
       <div className="mt-2 flex justify-end gap-1.5">
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-md px-2.5 py-1 text-[12px] font-medium text-neutral-600 transition-colors hover:bg-neutral-200/60 dark:text-neutral-300 dark:hover:bg-neutral-700"
+          className="rounded-md px-2.5 py-1 text-[12px] text-neutral-600 hover:bg-neutral-200/60 dark:text-neutral-300 dark:hover:bg-neutral-700"
         >
           Cancel
         </button>

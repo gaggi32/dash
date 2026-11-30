@@ -7,39 +7,50 @@
 }
 
 /* ----------------------------------------------------------------------------
- * Shared surfaces. Defined once here rather than repeated inline so every card,
- * accent and outline in both windows stays in step.
+ * Shared surfaces: flat, with a hairline edge, and ink as the only accent. No
+ * gradients, glass or inner rings. Defined once here so both windows stay in
+ * step.
  * ------------------------------------------------------------------------- */
+:root {
+  --ink: theme("colors.neutral.800");
+  --switch-off: theme("colors.neutral.300");
+  --switch-on: theme("colors.neutral.800");
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: theme("colors.neutral.200");
+    --switch-off: theme("colors.neutral.700");
+    --switch-on: theme("colors.neutral.200");
+    --switch-knob-on: theme("colors.neutral.900");
+  }
+}
+
 @layer components {
-  /* Window backdrop: a barely-there wash from white down into cool grey. */
   .app-bg {
-    @apply bg-gradient-to-b from-white via-neutral-50 to-neutral-200/60;
-    @apply dark:from-neutral-950 dark:via-neutral-950 dark:to-neutral-900;
+    @apply bg-[#f7f7f6] dark:bg-[#121212];
   }
 
-  /* Cards, inputs, popovers. The inset ring reads as a light catch along the
-     top edge and keeps the 1px border from looking harsh on either theme. */
+  /* Cards and inputs. */
   .surface {
-    @apply border border-neutral-200/90 bg-white/85 shadow-sm shadow-neutral-950/[0.04] ring-1 ring-inset ring-white/60 backdrop-blur-sm;
-    @apply dark:border-neutral-700/80 dark:bg-neutral-900/85 dark:shadow-black/20 dark:ring-white/5;
+    @apply border border-neutral-900/[0.08] bg-white dark:border-white/[0.08] dark:bg-[#1b1b1b];
   }
 
-  /* Filled accent: buttons, the logo mark, the active filter pill. Graphite in
-     light mode; lifted to a mid grey on dark so it still reads as a raised
-     control against the near-black backdrop. */
+  /* What floats above the page. */
+  .float {
+    @apply border border-neutral-900/10 bg-white shadow-[0_12px_32px_-12px_rgba(0,0,0,0.3)] dark:border-white/10 dark:bg-[#222] dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,0.6)];
+  }
+
+  /* Filled with ink: the main action, a tick, the chosen day. */
   .accent {
-    @apply bg-gradient-to-b from-neutral-700 to-neutral-900 text-white shadow-sm shadow-neutral-950/20 ring-1 ring-inset ring-white/15;
-    @apply dark:from-neutral-500 dark:to-neutral-700 dark:shadow-black/40 dark:ring-white/10;
+    @apply bg-neutral-800 text-white dark:bg-neutral-200 dark:text-neutral-900;
   }
   .accent-hover {
-    @apply enabled:hover:from-neutral-600 enabled:hover:to-neutral-800;
-    @apply dark:enabled:hover:from-neutral-400 dark:enabled:hover:to-neutral-600;
+    @apply enabled:hover:bg-neutral-950 dark:enabled:hover:bg-white;
   }
 
-  /* Tinted accent: date chips and the empty-state glyph. */
+  /* Tinted: what is chosen or set. */
   .accent-soft {
-    @apply bg-gradient-to-b from-neutral-100 to-neutral-200/80 text-neutral-700 ring-1 ring-inset ring-neutral-900/10;
-    @apply dark:from-white/10 dark:to-white/5 dark:text-neutral-200 dark:ring-white/15;
+    @apply bg-neutral-900/[0.06] text-neutral-900 dark:bg-white/10 dark:text-neutral-50;
   }
 }
 
@@ -47,7 +58,7 @@
 html,
 body {
   margin: 0;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -73,15 +84,6 @@ html.quick {
 }
 html.quick input {
   user-select: text;
-}
-
-:root {
-  --ink: theme("colors.neutral.800");
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: theme("colors.neutral.200");
-  }
 }
 
 /* ----------------------------------------------------------------------------
@@ -185,6 +187,99 @@ html.quick input {
   }
 }
 
+/* ----------------------------------------------------------------------------
+ * Finishing a task: the circle fills, the tick draws itself and a line runs
+ * through the title. `data-ticked` is there from the click on; the row that
+ * leaves the list is a copy (useListMotion.ts), which plays them too.
+ * ------------------------------------------------------------------------- */
+.tick path {
+  stroke-dasharray: 1;
+}
+[data-ticked="true"] {
+  animation: tick-pop 0.34s var(--ease-spring);
+}
+[data-ticked="true"] .tick path {
+  animation: tick-draw 0.26s 0.06s ease-out backwards;
+}
+@keyframes tick-pop {
+  from {
+    scale: 0.7;
+  }
+}
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.strike {
+  background: linear-gradient(currentColor, currentColor) 0 56% / 0 1px no-repeat;
+}
+.strike.is-done {
+  background-size: 100% 1px;
+}
+[data-ticked="true"] ~ * .strike {
+  animation: strike 0.3s 0.08s var(--ease-out) backwards;
+}
+@keyframes strike {
+  from {
+    background-size: 0 1px;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+ * The notes panel. Beside the list it makes room for itself, so the list
+ * narrows smoothly; in a small window it slides in over the list.
+ * ------------------------------------------------------------------------- */
+.side {
+  display: flex;
+  flex: none;
+  justify-content: flex-start;
+  overflow: hidden;
+  width: 20rem;
+}
+@media (min-width: 1280px) {
+  .side {
+    width: 24rem;
+  }
+}
+@keyframes side-in {
+  from {
+    width: 0;
+    opacity: 0;
+  }
+}
+@keyframes side-out {
+  to {
+    width: 0;
+    opacity: 0;
+  }
+}
+@media (max-width: 1023.98px) {
+  .side {
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    z-index: 40;
+    max-width: calc(100% - 3rem);
+  }
+  @keyframes side-in {
+    from {
+      translate: 100% 0;
+    }
+  }
+  @keyframes side-out {
+    to {
+      translate: 100% 0;
+    }
+  }
+}
+.side[data-state="in"] {
+  animation: side-in 0.3s var(--ease-out) backwards;
+}
+.side[data-state="out"] {
+  animation: side-out 0.2s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+
 /* Brief "Added ✓" confirmation that floats up and fades after a save. */
 @keyframes confirm-pop {
   0% {
@@ -208,45 +303,9 @@ html.quick input {
   animation: confirm-pop 1200ms ease both;
 }
 
-/* Soft pop used for menus / calendars opening inside a window. */
-@keyframes pop-in {
-  0% {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.97);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-.pop-in {
-  animation: pop-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  transform-origin: top center;
-}
-
-/* The notes sidebar easing in from the right edge. */
-@keyframes slide-in-right {
-  0% {
-    opacity: 0;
-    transform: translateX(16px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-.slide-in-right {
-  animation: slide-in-right 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .liquid-in,
-  .liquid-in::after,
-  .rise-in,
-  .pop-in,
-  .slide-in-right {
-    animation: none !important;
-  }
+/* Inside the pop-up's card nothing floats: pickers are part of it. */
+[data-card] .float {
+  @apply border-0 bg-transparent shadow-none dark:bg-transparent dark:shadow-none;
 }
 
 /* Quiet scrollbar for the task list. */

@@ -6,6 +6,7 @@ import {
 } from "../components/Attachments";
 import Calendar from "../components/Calendar";
 import FolderPicker from "../components/FolderPicker";
+import { Presence } from "../components/motion/Presence";
 import { CalendarIcon, PlusIcon, NotesIcon } from "../components/icons";
 import { createTask } from "../lib/db";
 import { formatDue } from "../lib/date";
@@ -91,9 +92,8 @@ export default function TaskComposer({ folders, scope }: Props) {
     inputRef.current?.focus();
   }, [title, due, target, notes, files.items, files.reset]);
 
-  // `.surface` sets backdrop-blur, which makes the form its own stacking
-  // context — the folder popover nested inside it can't out-stack the task
-  // list on its own, so the whole composer is lifted above the list instead.
+  // Lifted above the task list, whose rows are layers of their own while they
+  // move and would cover the popovers.
   return (
     <div ref={wrapRef} className="relative z-20">
       <form
@@ -105,7 +105,7 @@ export default function TaskComposer({ folders, scope }: Props) {
           setNotesOpen(true);
           void files.add(f);
         })}
-        className="surface flex flex-col gap-2 rounded-xl p-2 transition-colors focus-within:border-neutral-500 dark:focus-within:border-neutral-400"
+        className="surface flex flex-col rounded-xl p-2 transition-colors focus-within:border-neutral-900/30 dark:focus-within:border-white/30"
       >
         <div className="flex items-center gap-1 sm:gap-2 pl-1.5">
         <PlusIcon className="shrink-0 text-[18px] text-neutral-400" />
@@ -114,7 +114,7 @@ export default function TaskComposer({ folders, scope }: Props) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Add a task…"
-          className="min-w-0 flex-1 bg-transparent py-1.5 text-[15px] font-medium tracking-tight text-neutral-900 outline-none placeholder:font-normal placeholder:text-neutral-400 dark:text-neutral-50"
+          className="min-w-0 flex-1 bg-transparent py-1.5 text-[15px] text-neutral-900 outline-none placeholder:text-neutral-400 dark:text-neutral-50"
         />
 
         <FolderPicker
@@ -130,7 +130,7 @@ export default function TaskComposer({ folders, scope }: Props) {
           type="button"
           onClick={() => setCalOpen((v) => !v)}
           className={[
-            "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-2 text-[13px]",
             due
               ? "accent-soft"
               : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800",
@@ -144,7 +144,7 @@ export default function TaskComposer({ folders, scope }: Props) {
           type="button"
           onClick={() => setNotesOpen((v) => !v)}
           className={[
-            "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-2 text-[13px]",
             notesOpen || notes.trim() || files.items.length > 0
               ? "accent-soft"
               : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800",
@@ -157,19 +157,18 @@ export default function TaskComposer({ folders, scope }: Props) {
         <button
           type="submit"
           disabled={!title.trim() || files.busy}
-          className="accent accent-hover inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 sm:px-4 text-[13px] font-medium transition-colors disabled:from-neutral-200 disabled:to-neutral-200 disabled:text-neutral-400 disabled:shadow-none disabled:ring-0 dark:disabled:from-neutral-800 dark:disabled:to-neutral-800 dark:disabled:text-neutral-600"
+          className="accent accent-hover inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 sm:px-4 text-[13px] font-medium disabled:bg-neutral-900/[0.06] disabled:text-neutral-400 dark:disabled:bg-white/[0.07] dark:disabled:text-neutral-500"
         >
           Add
         </button>
         </div>
 
-        {notesOpen && (
-          <>
+        <Presence when={notesOpen} motion="fold">
             <textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Add notes..."
-              className="w-full resize-none bg-transparent px-2.5 py-1.5 text-[14px] text-neutral-800 outline-none placeholder:text-neutral-400 dark:text-neutral-200"
+              className="mt-2 block w-full resize-none bg-transparent px-2.5 py-1.5 text-[14px] text-neutral-800 outline-none placeholder:text-neutral-400 dark:text-neutral-200"
               rows={3}
             />
             <AttachmentBar
@@ -180,22 +179,23 @@ export default function TaskComposer({ folders, scope }: Props) {
               onFiles={(f) => void files.add(f)}
               onRemove={files.remove}
             />
-          </>
-        )}
+        </Presence>
       </form>
 
-      {calOpen && (
-        <div className="pop-in absolute right-0 z-20 mt-2 w-[280px]">
-          <Calendar
-            value={due}
-            onChange={(v) => {
-              setDue(v);
-              setCalOpen(false);
-              inputRef.current?.focus();
-            }}
-          />
-        </div>
-      )}
+      <Presence
+        when={calOpen}
+        motion="pop"
+        className="absolute right-0 z-20 mt-2 w-[280px]"
+      >
+        <Calendar
+          value={due}
+          onChange={(v) => {
+            setDue(v);
+            setCalOpen(false);
+            inputRef.current?.focus();
+          }}
+        />
+      </Presence>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import type { ChangelogEntry, ChangelogSection } from "../lib/changelog";
 import { ChevronRight } from "../components/icons";
+import { Presence } from "../components/motion/Presence";
 
 interface Props {
   /** The running version, named in the title. */
@@ -22,13 +23,13 @@ export default function WhatsNew({ version, entries, more, onDone }: Props) {
   return (
     <section
       aria-labelledby="whats-new-title"
-      className="mx-4 mb-3 rounded-xl border border-neutral-200 bg-white px-4 pb-4 pt-3.5 shadow-sm sm:mx-6 dark:border-neutral-800 dark:bg-neutral-900"
+      className="mx-4 mb-3 surface rounded-xl px-4 pb-4 pt-3.5 sm:mx-6"
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h2
             id="whats-new-title"
-            className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-neutral-100"
+            className="text-[15px] font-medium text-neutral-900 dark:text-neutral-100"
           >
             What's new
           </h2>
@@ -40,7 +41,7 @@ export default function WhatsNew({ version, entries, more, onDone }: Props) {
         <button
           type="button"
           onClick={onDone}
-          className="shrink-0 rounded-lg border border-neutral-200 px-3 py-1 text-[13px] font-medium text-neutral-800 transition-colors hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-800"
+          className="accent accent-hover shrink-0 rounded-lg px-3 py-1 text-[13px] font-medium"
         >
           Got it
         </button>
@@ -85,12 +86,12 @@ export function ReleaseEntries({ entries }: { entries: ChangelogEntry[] }) {
                   return next;
                 })
               }
-              className="flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800/70"
+              className="no-press flex w-full items-center gap-2 rounded-md px-1 py-1.5 text-left hover:bg-neutral-100 dark:hover:bg-neutral-800/70"
             >
               <ChevronRight
                 className={`shrink-0 text-[13px] text-neutral-400 transition-transform ${isOpen ? "rotate-90" : ""}`}
               />
-              <span className="text-[13px] font-semibold tabular-nums text-neutral-900 dark:text-neutral-100">
+              <span className="text-[13px] font-medium tabular-nums text-neutral-900 dark:text-neutral-100">
                 {entry.version}
               </span>
               {entry.date && (
@@ -102,11 +103,11 @@ export function ReleaseEntries({ entries }: { entries: ChangelogEntry[] }) {
                 </span>
               )}
             </button>
-            {isOpen && (
+            <Presence when={isOpen} motion="fold">
               <div className="pb-2 pl-6 pt-1.5">
                 <ChangeSections sections={entry.sections} />
               </div>
-            )}
+            </Presence>
           </div>
         );
       })}
@@ -134,7 +135,7 @@ export function ChangeSections({ sections }: { sections: ChangelogSection[] }) {
         return (
           <div key={section.heading}>
             <span
-              className={`inline-flex h-5 items-center rounded-full px-2 text-[11px] font-semibold tracking-wide ${tag.cls}`}
+              className={`inline-flex h-5 items-center rounded-md px-1.5 text-[11.5px] font-medium ${tag.cls}`}
             >
               {tag.label}
             </span>

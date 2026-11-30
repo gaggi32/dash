@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Calendar from "../components/Calendar";
 import { FolderSelect, folderLabel } from "../components/FolderPicker";
+import { Presence } from "../components/motion/Presence";
 import {
   CalendarIcon,
   CheckIcon,
@@ -31,6 +32,9 @@ interface Props {
   onToggleNotes: () => void;
 }
 
+/** How long a click on the circle may show before the list agrees with it. */
+const TICK_MAX_MS = 1500;
+
 /** Which inline panel the editor has open below its controls, if any. */
 type Panel = "date" | "folder" | null;
 
@@ -53,6 +57,16 @@ export default function TaskRow({
   // Panels render inline rather than as popovers: the task list scrolls, and an
   // overlay would be clipped for rows near its bottom edge.
   const [panel, setPanel] = useState<Panel>(null);
+
+  // What the circle was just clicked to, until the list says the same: the
+  // tick shows at once, and stays on the copy of the row that leaves.
+  const [ticked, setTicked] = useState<boolean | null>(null);
+  const done = ticked ?? task.completed;
+  useEffect(() => {
+    if (ticked === null) return;
+    const t = setTimeout(() => setTicked(null), TICK_MAX_MS);
+    return () => clearTimeout(t);
+  }, [ticked]);
 
   const beginEdit = () => {
     setTitle(task.title);
@@ -97,7 +111,11 @@ export default function TaskRow({
 
   if (editing) {
     return (
-      <li className="surface rounded-xl border-neutral-400/80 p-3.5 ring-neutral-900/5 dark:border-neutral-500/60">
+      <li
+        data-flip={task.id}
+        className="surface rounded-xl border-neutral-900/25 p-3.5 dark:border-white/25"
+      >
+        <div className="fx-appear">
         <input
           value={title}
           autoFocus
@@ -105,14 +123,14 @@ export default function TaskRow({
           onKeyDown={(e) => {
             if (e.key === "Enter") commit();
           }}
-          className="w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 font-medium outline-none transition-colors focus:border-neutral-500 dark:border-neutral-700 dark:bg-neutral-800 dark:focus:border-neutral-400"
+          className="w-full rounded-lg border border-neutral-900/10 bg-transparent px-3 py-2 outline-none transition-colors focus:border-neutral-900/30 dark:border-white/10 dark:focus:border-white/30"
         />
         <div className="mt-2.5 flex flex-wrap items-center gap-2 text-sm">
           <button
             type="button"
             onClick={() => toggle("date")}
             className={[
-              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors",
+              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px]",
               due
                 ? "accent-soft"
                 : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800",
@@ -126,7 +144,7 @@ export default function TaskRow({
             type="button"
             onClick={() => toggle("folder")}
             className={[
-              "inline-flex max-w-[160px] items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors",
+              "inline-flex max-w-[160px] items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px]",
               folder !== null
                 ? "accent-soft"
                 : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800",
@@ -142,7 +160,7 @@ export default function TaskRow({
             type="button"
             onClick={onToggleNotes}
             className={[
-              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors",
+              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px]",
               notePreview || notesOpen
                 ? "accent-soft"
                 : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800",
@@ -156,7 +174,7 @@ export default function TaskRow({
             <button
               type="button"
               onClick={cancel}
-              className="rounded-md px-3 py-1.5 text-[13px] font-medium text-neutral-500 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              className="rounded-md px-3 py-1.5 text-[13px] text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
             >
               Cancel
             </button>
@@ -170,35 +188,36 @@ export default function TaskRow({
           </div>
         </div>
 
-        {panel === "date" && (
-          <div className="pop-in mt-2.5 max-w-[280px]">
-            <Calendar
-              value={due}
-              onChange={(v) => {
-                setDue(v);
-                setPanel(null);
-              }}
-            />
-          </div>
-        )}
-
-        {panel === "folder" && (
-          <div className="pop-in mt-2.5 max-w-[280px]">
-            <FolderSelect
-              folders={folders}
-              value={folder}
-              onChange={(id) => {
-                setFolder(id);
-                setPanel(null);
-              }}
-            />
-          </div>
-        )}
+        <Presence when={panel} motion="fold">
+          {(open) => (
+            <div className="max-w-[280px] pt-2.5">
+              {open === "date" ? (
+                <Calendar
+                  value={due}
+                  onChange={(v) => {
+                    setDue(v);
+                    setPanel(null);
+                  }}
+                />
+              ) : (
+                <FolderSelect
+                  folders={folders}
+                  value={folder}
+                  onChange={(id) => {
+                    setFolder(id);
+                    setPanel(null);
+                  }}
+                />
+              )}
+            </div>
+          )}
+        </Presence>
+        </div>
       </li>
     );
   }
 
-  const overdue = !task.completed && isOverdue(task.dueDate);
+  const overdue = !done && isOverdue(task.dueDate);
   const folderName =
     task.folderId === null
       ? null
@@ -206,11 +225,12 @@ export default function TaskRow({
 
   return (
     <li
+      data-flip={task.id}
       className={[
-        "surface group flex items-center gap-3 rounded-xl p-3.5 transition-colors",
+        "surface group flex items-center gap-3 rounded-xl px-3.5 py-3 transition-colors",
         notesOpen
-          ? "border-neutral-400/80 dark:border-neutral-500/60"
-          : "hover:border-neutral-400/70 dark:hover:border-neutral-500/50",
+          ? "border-neutral-900/25 dark:border-white/25"
+          : "hover:border-neutral-900/20 dark:hover:border-white/20",
       ].join(" ")}
     >
       {selectable && (
@@ -219,48 +239,64 @@ export default function TaskRow({
           onClick={onSelectToggle}
           title={selected ? "Deselect" : "Select"}
           className={[
-            "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors",
+            "fx-land flex h-5 w-5 shrink-0 items-center justify-center rounded-md border",
             selected
               ? "accent border-transparent"
               : "border-neutral-300 text-transparent hover:border-neutral-500 dark:border-neutral-600 dark:hover:border-neutral-400",
           ].join(" ")}
         >
-          <CheckIcon className="text-[13px]" strokeWidth={3} />
+          <CheckIcon className="text-[13px]" strokeWidth={2.5} />
         </button>
       )}
 
       <button
         type="button"
-        onClick={() => onToggle(!task.completed)}
-        title={task.completed ? "Mark active" : "Mark done"}
+        onClick={() => {
+          setTicked(!done);
+          onToggle(!done);
+        }}
+        data-ticked={ticked ?? undefined}
+        title={done ? "Mark active" : "Mark done"}
         className={[
-          "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
-          task.completed
+          "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+          done
             ? "accent border-transparent"
             : "border-neutral-300 text-transparent hover:border-neutral-500 dark:border-neutral-600 dark:hover:border-neutral-400",
         ].join(" ")}
       >
-        <CheckIcon className="text-[13px]" strokeWidth={3} />
+        {/* Drawn here for its pathLength, so the stroke can draw itself. */}
+        <svg
+          aria-hidden
+          viewBox="0 0 24 24"
+          className="tick h-[13px] w-[13px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path pathLength={1} d="m5 12.5 4.5 4.5L19 7.5" />
+        </svg>
       </button>
 
       <button
         type="button"
         onClick={(e) => (selectable ? onSelectToggle(e) : beginEdit())}
-        className="min-w-0 flex-1 text-left"
+        className="no-press min-w-0 flex-1 text-left"
         title={selectable ? "Click to select" : "Click to edit"}
       >
         <span
           className={[
-            "block truncate font-medium tracking-tight transition-colors",
-            task.completed
-              ? "text-neutral-400 line-through dark:text-neutral-500"
-              : "text-neutral-800 dark:text-neutral-100",
+            "block truncate text-[15px] transition-colors",
+            done
+              ? "text-neutral-400 dark:text-neutral-500"
+              : "text-neutral-900 dark:text-neutral-100",
           ].join(" ")}
         >
-          {task.title}
+          <span className={`strike${done ? " is-done" : ""}`}>{task.title}</span>
         </span>
         {(task.dueDate || folderName || notePreview || task.attachments.length > 0) && (
-          <span className="mt-0.5 flex items-center gap-2.5 text-xs font-medium">
+          <span className="mt-0.5 flex items-center gap-2.5 text-xs">
             {task.dueDate && (
               <span
                 className={[

@@ -36,10 +36,15 @@ export default function Calendar({ value, onChange }: Props) {
   for (let i = 0; i < firstWeekday; i++) cells.push(null);
   for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d));
 
-  const shift = (delta: number) => setCursor(new Date(year, month + delta, 1));
+  /** The side the month shown came in from; none for the first one. */
+  const [from, setFrom] = useState<"left" | "right" | undefined>();
+  const shift = (delta: number) => {
+    setFrom(delta > 0 ? "right" : "left");
+    setCursor(new Date(year, month + delta, 1));
+  };
 
   return (
-    <div className="surface select-none rounded-xl p-3 text-sm shadow-md">
+    <div className="float select-none rounded-xl p-3 text-sm">
       <div className="mb-2 flex items-center justify-between">
         <button
           type="button"
@@ -49,7 +54,7 @@ export default function Calendar({ value, onChange }: Props) {
         >
           <ChevronLeft />
         </button>
-        <span className="text-[13px] font-semibold tracking-tight">
+        <span key={`${year}-${month}`} className="fx-appear text-[13px] font-medium">
           {MONTHS[month]} {year}
         </span>
         <button
@@ -62,7 +67,7 @@ export default function Calendar({ value, onChange }: Props) {
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] font-medium text-neutral-400">
+      <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] text-neutral-400">
         {WEEKDAYS.map((w, i) => (
           <div key={i} className="py-1">
             {w}
@@ -70,7 +75,13 @@ export default function Calendar({ value, onChange }: Props) {
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-0.5">
+      {/* Six rows whatever the month, so nothing below the days jumps. */}
+      <div className="min-h-[202px] overflow-hidden">
+      <div
+        key={`${year}-${month}`}
+        data-from={from}
+        className="fx-screen grid grid-cols-7 gap-0.5"
+      >
         {cells.map((date, i) => {
           if (!date) return <div key={i} />;
           const isSelected = selected && sameDay(date, selected);
@@ -86,7 +97,7 @@ export default function Calendar({ value, onChange }: Props) {
                   ? "accent font-medium"
                   : "hover:bg-neutral-100 dark:hover:bg-neutral-800",
                 !isSelected && isToday
-                  ? "font-semibold text-neutral-900 ring-1 ring-inset ring-neutral-300 dark:text-neutral-100 dark:ring-neutral-600"
+                  ? "font-medium text-neutral-900 underline decoration-2 underline-offset-4 dark:text-neutral-100"
                   : "",
               ].join(" ")}
             >
@@ -95,19 +106,20 @@ export default function Calendar({ value, onChange }: Props) {
           );
         })}
       </div>
+      </div>
 
-      <div className="mt-2 flex justify-between border-t border-neutral-200 pt-2 text-xs dark:border-neutral-800">
+      <div className="mt-2 flex justify-between border-t border-neutral-900/[0.07] pt-2 text-xs dark:border-white/[0.07]">
         <button
           type="button"
           onClick={() => onChange(toISODate(new Date()))}
-          className="rounded-md px-2.5 py-1 font-medium text-neutral-700 transition-colors hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
+          className="rounded-md px-2.5 py-1 text-neutral-700 transition-colors hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
         >
           Today
         </button>
         <button
           type="button"
           onClick={() => onChange(null)}
-          className="rounded-md px-2.5 py-1 font-medium text-neutral-500 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          className="rounded-md px-2.5 py-1 text-neutral-500 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800"
         >
           Clear
         </button>
