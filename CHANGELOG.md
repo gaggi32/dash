@@ -2,6 +2,16 @@
 
 All notable changes to Dash. Versions from 0.4.0 on match the GitHub releases.
 
+## [1.3.0] — 2026-11-30
+### Added
+- The quick-add panel opens out of a dash that draws itself, and closes back onto it.
+- Finishing a task draws its tick and strikes it through before it leaves the list.
+- Tasks glide to their new place, the filter and folder highlights slide, and menus, the calendar and the notes panel animate.
+### Changed
+- A calmer look: flat buttons and cards, and lighter text in IBM Plex Sans. Quick-add no longer looks like glass.
+- The quick-add panel is always exactly as tall as what is in it.
+- If the quick-add panel is open behind another window, the hotkey brings it to the front instead of closing it.
+
 ## [1.2.2] — 2026-11-17
 ### Changed
 - After an update, "What's new" lists up to ten versions you skipped, not three.
