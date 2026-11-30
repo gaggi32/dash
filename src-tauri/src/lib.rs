@@ -430,12 +430,19 @@ fn open_attachment(app: AppHandle, id: String, name: String) -> Result<(), Strin
 }
 
 /// Removes a stored attachment. Missing files are fine: the goal is "gone".
+/// While not linked, only this account's own copy goes: the one beside the
+/// shared database belongs to the accounts still sharing, under the same id.
 #[tauri::command]
 fn delete_attachment(app: AppHandle, id: String) -> Result<(), String> {
     if !valid_attachment_id(&id) {
         return Err("Invalid attachment id.".to_string());
     }
-    for root in attachment_roots(&app) {
+    let roots = if linked(&app) {
+        attachment_roots(&app)
+    } else {
+        vec![private_attachments_dir(&app)?]
+    };
+    for root in roots {
         let dir = root.join(&id);
         if dir.is_dir() {
             std::fs::remove_dir_all(&dir).map_err(|e| e.to_string())?;
