@@ -2,6 +2,14 @@
 
 All notable changes to Dash. Versions from 0.4.0 on match the GitHub releases.
 
+## [1.3.2] — 2026-12-08
+### Changed
+- Clicking outside a task you are editing cancels the edit.
+- The Date and Folder buttons look pressed while their list is open.
+### Fixed
+- Opening a task's notes no longer slides the whole list sideways; the notes panel slides in instead.
+- In the add-a-task bar, the calendar opens under the Date button, and opening the folder list closes it instead of covering it.
+
 ## [1.3.1] — 2026-11-30
 ### Added
 - Turning off sharing with other Windows accounts asks whether to take the shared tasks with you: all of them, with folders, notes and files. The shared list stays as it is.
