@@ -115,9 +115,10 @@ export default function FolderPicker({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         className={[
           "inline-flex max-w-[140px] shrink-0 items-center gap-1.5 rounded-md px-2.5 py-2 text-[13px]",
-          value !== null
+          value !== null || open
             ? "accent-soft"
             : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800",
         ].join(" ")}

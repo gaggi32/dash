@@ -34,7 +34,7 @@ export default function TaskComposer({ folders, scope }: Props) {
   // so switching folders re-targets the composer without extra clicks.
   const [folder, setFolder] = useState<number | null>(null);
   const [folderTouched, setFolderTouched] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
+  const dateRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const scopeFolder = typeof scope === "number" ? scope : null;
@@ -46,11 +46,12 @@ export default function TaskComposer({ folders, scope }: Props) {
     setFolder(null);
   }, [scope]);
 
-  // Close the date popover on outside click / Escape.
+  // Close the date popover on a click outside it (the folder button included,
+  // or the folder list would open behind it) / Escape.
   useEffect(() => {
     if (!calOpen) return;
     const onDoc = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+      if (dateRef.current && !dateRef.current.contains(e.target as Node)) {
         setCalOpen(false);
       }
     };
@@ -95,7 +96,7 @@ export default function TaskComposer({ folders, scope }: Props) {
   // Lifted above the task list, whose rows are layers of their own while they
   // move and would cover the popovers.
   return (
-    <div ref={wrapRef} className="relative z-20">
+    <div className="relative z-20">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -126,12 +127,16 @@ export default function TaskComposer({ folders, scope }: Props) {
           }}
         />
 
+        {/* The calendar hangs from its own button, not from the bottom of
+            the composer, which the notes make taller. */}
+        <div ref={dateRef} className="relative shrink-0">
         <button
           type="button"
           onClick={() => setCalOpen((v) => !v)}
+          aria-expanded={calOpen}
           className={[
             "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-2 text-[13px]",
-            due
+            due || calOpen
               ? "accent-soft"
               : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800",
           ].join(" ")}
@@ -139,6 +144,22 @@ export default function TaskComposer({ folders, scope }: Props) {
           <CalendarIcon className="text-[15px]" />
           <span className="hidden md:inline">{due ? formatDue(due) : "Date"}</span>
         </button>
+
+        <Presence
+          when={calOpen}
+          motion="pop"
+          className="absolute right-0 z-20 mt-2 w-[280px]"
+        >
+          <Calendar
+            value={due}
+            onChange={(v) => {
+              setDue(v);
+              setCalOpen(false);
+              inputRef.current?.focus();
+            }}
+          />
+        </Presence>
+        </div>
 
         <button
           type="button"
@@ -181,21 +202,6 @@ export default function TaskComposer({ folders, scope }: Props) {
             />
         </Presence>
       </form>
-
-      <Presence
-        when={calOpen}
-        motion="pop"
-        className="absolute right-0 z-20 mt-2 w-[280px]"
-      >
-        <Calendar
-          value={due}
-          onChange={(v) => {
-            setDue(v);
-            setCalOpen(false);
-            inputRef.current?.focus();
-          }}
-        />
-      </Presence>
     </div>
   );
 }

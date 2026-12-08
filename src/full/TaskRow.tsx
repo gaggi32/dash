@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Calendar from "../components/Calendar";
 import { FolderSelect, folderLabel } from "../components/FolderPicker";
 import { Presence } from "../components/motion/Presence";
@@ -104,6 +104,22 @@ export default function TaskRow({
     return () => window.removeEventListener("keydown", onKey);
   }, [editing, panel]);
 
+  // A press anywhere else cancels the edit, except in the notes drawer (opened
+  // from this editor, its notes save on their own) or on a scrollbar.
+  const rowRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!editing) return;
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement;
+      if (rowRef.current?.contains(target)) return;
+      if (target.closest?.("[data-keeps-edit]")) return;
+      if (e.offsetX >= target.clientWidth && target.clientWidth < target.offsetWidth) return;
+      cancel();
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [editing]);
+
   const toggle = (next: Panel) => setPanel((p) => (p === next ? null : next));
 
   // First non-blank line, shown as a one-line preview under the title.
@@ -112,6 +128,7 @@ export default function TaskRow({
   if (editing) {
     return (
       <li
+        ref={rowRef}
         data-flip={task.id}
         className="surface rounded-xl border-neutral-900/25 p-3.5 dark:border-white/25"
       >
@@ -129,9 +146,10 @@ export default function TaskRow({
           <button
             type="button"
             onClick={() => toggle("date")}
+            aria-expanded={panel === "date"}
             className={[
               "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px]",
-              due
+              due || panel === "date"
                 ? "accent-soft"
                 : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800",
             ].join(" ")}
@@ -143,9 +161,10 @@ export default function TaskRow({
           <button
             type="button"
             onClick={() => toggle("folder")}
+            aria-expanded={panel === "folder"}
             className={[
               "inline-flex max-w-[160px] items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px]",
-              folder !== null
+              folder !== null || panel === "folder"
                 ? "accent-soft"
                 : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800",
             ].join(" ")}

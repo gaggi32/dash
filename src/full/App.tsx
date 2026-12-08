@@ -304,10 +304,11 @@ export default function App() {
   };
 
   return (
-    // A flex row so the notes sidebar can dock against the window's right edge
-    // while the task column stays capped and centred in whatever space is left.
-    <div className="app-bg relative flex h-screen overflow-hidden text-neutral-900 dark:text-neutral-100">
-      <div className="relative mx-auto flex h-full min-w-0 max-w-5xl flex-1">
+    // A flex row so the notes sidebar can dock against the window's right edge.
+    // The task column is capped and centred in the window (`.main-col`), not in
+    // the space left over, so opening the notes narrows it instead of sliding it.
+    <div className="app-bg relative flex h-screen overflow-clip text-neutral-900 dark:text-neutral-100">
+      <div className="main-col relative flex h-full min-w-0 max-w-5xl flex-1">
         {view === "settings" ? (
           <SettingsView
             key="settings"
@@ -593,6 +594,7 @@ export default function App() {
         when={view === "home" && notesTask !== null}
         motion="own"
         className="fx-scrim absolute inset-0 z-30 lg:hidden"
+        data-keeps-edit
       >
         <button
           type="button"
@@ -601,7 +603,7 @@ export default function App() {
           className="no-press h-full w-full bg-neutral-950/30"
         />
       </Presence>
-      <Presence when={view === "home" && notesTask} motion="own" className="side">
+      <Presence when={view === "home" && notesTask} motion="own" className="side" data-keeps-edit>
         {(task) => (
           <NotesPanel
             // Keyed by task so switching tasks remounts it: the old panel

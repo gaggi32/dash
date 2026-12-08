@@ -226,6 +226,14 @@ html.quick input {
   }
 }
 
+/* The task column, centred in the window rather than in the room the notes
+ * panel leaves: its left edge stays put while the panel opens, and only its
+ * right side gives way (64rem is max-w-5xl). */
+.main-col {
+  margin-left: max(0px, (100vw - 64rem) / 2);
+  margin-right: auto;
+}
+
 /* ----------------------------------------------------------------------------
  * The notes panel. Beside the list it makes room for itself, so the list
  * narrows smoothly; in a small window it slides in over the list.
@@ -234,7 +242,8 @@ html.quick input {
   display: flex;
   flex: none;
   justify-content: flex-start;
-  overflow: hidden;
+  /* clip, not hidden: nothing (a focus) may scroll it while it opens. */
+  overflow: clip;
   width: 20rem;
 }
 @media (min-width: 1280px) {

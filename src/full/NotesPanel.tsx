@@ -95,11 +95,13 @@ export default function NotesPanel({
   // unmount this component — none of them may drop unsaved text.
   useEffect(() => flush, [flush]);
 
-  // Open with the caret at the end, ready to keep writing.
+  // Open with the caret at the end, ready to keep writing. Without
+  // preventScroll the window scrolls the panel, still off to the side while it
+  // slides in, into view at once, and the list behind slides instead.
   useEffect(() => {
     const el = textRef.current;
     if (!el) return;
-    el.focus();
+    el.focus({ preventScroll: true });
     el.setSelectionRange(el.value.length, el.value.length);
   }, []);
 
